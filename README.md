@@ -7,6 +7,10 @@ Projektowanie starterów PCR w R (base R, bez dodatkowych pakietów).
     Rscript run.R moj_gen.fasta    # własny plik FASTA
     Rscript run.R NM_002046        # accession z NCBI (wymaga internetu)
 
+Test specyficzności (baza: plik FASTA lub accession po przecinku):
+
+    Rscript run.R NM_002046 NM_001357943
+
 Parametry w R:
 
     source("R/primer_design.R")
@@ -16,6 +20,7 @@ Parametry w R:
     Rscript tests/test.R
 
 ## Ograniczenia (wersja 0.1)
-- Brak sprawdzania specyficzności (BLAST) i opcji ekson/intron.
+- Specyficzność sprawdzana tylko w podanej bazie (to nie BLAST na całym genomie).
+- Brak opcji ekson/intron.
 - Dimery i spinki oceniane uproszczoną metodą (ciągi komplementarnych zasad), nie termodynamicznie.
 - Wyniki przed zamówieniem starterów warto zweryfikować w Primer-BLAST.
