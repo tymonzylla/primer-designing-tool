@@ -87,7 +87,8 @@ domyslne <- function() list(
   gc_min = 40, gc_max = 60,
   zakres_f = NULL, zakres_r = NULL,      # c(od, do) na nici plus
   wlasny_f = NULL, wlasny_r = NULL,      # własne startery 5'->3'
-  preferuj_3 = FALSE
+  preferuj_3 = FALSE,
+  na = 50, mg = 1.5, dntp = 0.6, oligo = 50   # warunki reakcji: mM, mM, mM, nM
 )
 
 ocen_startery <- function(seqs, start, koniec, p) {
@@ -95,7 +96,8 @@ ocen_startery <- function(seqs, start, koniec, p) {
   d <- d[!grepl("[^ACGT]", d$seq), ]
   if (!nrow(d)) return(d)
   d$gc <- vapply(d$seq, gc_procent, 0, USE.NAMES = FALSE)
-  d$tm <- vapply(d$seq, tm_nn, 0, USE.NAMES = FALSE)
+  d$tm <- vapply(d$seq, tm_nn, 0, na = p$na, mg = p$mg, dntp = p$dntp, oligo = p$oligo,
+                 USE.NAMES = FALSE)
   d
 }
 

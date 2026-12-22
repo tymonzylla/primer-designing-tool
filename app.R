@@ -1,11 +1,12 @@
-# Aplikacja Shiny. Uruchom z folderu projektu: Rscript -e 'shiny::runApp(".", launch.browser=TRUE)'
+# Aplikacja Shiny v0.4. Uruchom z folderu projektu: Rscript -e 'shiny::runApp(".", launch.browser=TRUE)'
 library(shiny)
 source("R/primer_design.R")
 source("R/specificity.R")
+source("R/narzedzia.R")
 
 styl <- "
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap');
-:root{--tlo:#eef2f4;--biel:#fff;--tusz:#12263a;--szary:#5d6f7e;--f:#0b7a75;--r:#b5367a;--linia:#d3dde3}
+:root{--tlo:#eef2f4;--biel:#fff;--tusz:#12263a;--szary:#5d6f7e;--f:#0b7a75;--r:#b5367a;--ogon:#c0630a;--linia:#d3dde3}
 body{background:var(--tlo);color:var(--tusz);font-family:'IBM Plex Sans',system-ui,sans-serif}
 .uklad{display:grid;grid-template-columns:340px minmax(0,1fr);gap:28px;max-width:1300px;margin:auto;padding:24px 8px}
 @media(max-width:800px){.uklad{grid-template-columns:1fr}}
@@ -17,55 +18,130 @@ summary{display:list-item;cursor:pointer;margin:8px 0 14px;font-weight:600}
 .dwa{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px;align-items:end}
 .panel .shiny-input-container{width:100%!important}
 .dwa label{font-size:13px}
-#start{width:100%;background:var(--tusz);color:#fff;border:0;padding:12px;font-weight:600}
+.btn-glowny{width:100%;background:var(--tusz);color:#fff;border:0;padding:12px;font-weight:600;margin-top:6px}
+#zakladka .shiny-options-group{display:flex}
+#zakladka{border:1px solid var(--linia);border-radius:6px;overflow:hidden;margin-bottom:16px}
+#zakladka .radio-inline{flex:1;margin:0!important;padding:0!important;text-align:center;position:relative}
+#zakladka input{position:absolute;opacity:0}
+#zakladka .radio-inline span{display:block;padding:9px 4px;cursor:pointer;font-weight:600;font-size:14px}
+#zakladka input:checked + span{background:var(--tusz);color:#fff}
+.przyklad{padding:0;margin:-8px 0 14px;font-size:13px}
 .mapa{margin-bottom:20px}.mapa svg{width:100%;height:auto}
+.wiersz-mapy{cursor:pointer}.wiersz-mapy:hover rect{fill:#eef2f4}
 .karty{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px;margin-top:14px}
 @media(max-width:500px){.karty{grid-template-columns:1fr}}
-.karta:target{border:2px solid var(--tusz)}
+.karta.wybrana{border:2px solid var(--tusz)}
+.szczegoly{margin-top:14px;border:2px solid var(--tusz)}
 .gora{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
 .gora b{font-size:18px}
 .starter{border-left:4px solid var(--f);padding-left:10px;margin:10px 0}
 .starter.rev{border-color:var(--r)}
 .seq{font-size:15px;word-break:break-all}
+.ogon{color:var(--ogon);font-weight:600}
 .opis{color:var(--szary);font-size:13px}
-.kopiuj{border:1px solid var(--linia);background:none;border-radius:4px;font-size:12px;margin-left:8px}
-.przyklad{padding:0;margin:-8px 0 14px;font-size:13px}
+.kopiuj{border:1px solid var(--linia);background:none;border-radius:4px;font-size:12px;margin-left:8px;padding:2px 8px}
 .ok{color:var(--f)}.zle{color:var(--r)}
+.kolumny{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:18px;margin-bottom:14px}
+@media(max-width:700px){.kolumny{grid-template-columns:1fr}}
+.zel svg{width:190px;max-width:100%}
+.widok-seq{overflow-x:auto;background:#f7fafb;border:1px solid var(--linia);border-radius:6px;padding:10px;font-family:'IBM Plex Mono',monospace;font-size:14px;line-height:1.75}
+.wiersz{white-space:nowrap}
+.nr{display:inline-block;width:52px;margin-right:12px;text-align:right;color:var(--szary);user-select:none}
+.k1{background:#dde8ee}.k2{background:var(--f);color:#fff}.k3{background:var(--r);color:#fff}.k4{background:#f4cf5b}
+.legenda{font-size:12px;color:var(--szary);margin:8px 0 12px}
+.legenda i{display:inline-block;width:12px;height:12px;border-radius:2px;margin:0 4px 0 12px;vertical-align:-2px}
+.legenda i:first-child{margin-left:0}
+.przyciski{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.chip{display:inline-block;border:1px solid var(--linia);border-radius:12px;padding:2px 10px;margin:3px 6px 3px 0;font-size:13px}
+.chip.ok{border-color:var(--f)}.chip.zle{border-color:var(--r);color:var(--r)}
+.tab{border-collapse:collapse;font-size:13px;margin:8px 0}
+.tab th,.tab td{border-bottom:1px solid var(--linia);padding:4px 12px 4px 0;text-align:left}
+.sprawdz-karta{margin-bottom:14px}
+.uwaga{margin:6px 0;font-size:14px}
 "
 
 skrypt <- "
 function kopiuj(b){navigator.clipboard.writeText(b.dataset.seq).then(function(){
-  var t=b.textContent;b.textContent='Skopiowano';setTimeout(function(){b.textContent=t},1500)})}
+  var t=b.dataset.etykieta||b.textContent;b.dataset.etykieta=t;b.textContent='Skopiowano';
+  setTimeout(function(){b.textContent=t},1500)})}
+function wybierz(i){
+  Shiny.setInputValue('wybor', i, {priority:'event'});
+  document.querySelectorAll('.karta.para').forEach(function(e){e.classList.remove('wybrana')});
+  var c=document.getElementById('para'+i); if(c) c.classList.add('wybrana');
+  var s=document.getElementById('szczegoly');
+  if(s) setTimeout(function(){s.scrollIntoView({behavior:'smooth',block:'start'})},150);
+}
 "
 
 liczba <- function(id, etykieta, wartosc) numericInput(id, etykieta, wartosc)
+
+wybor_enzymu <- function(id, etykieta)
+  selectInput(id, etykieta, width = "100%",
+              choices = c("brak" = "", setNames(names(ENZYMY), sprintf("%s (%s)", names(ENZYMY), ENZYMY))))
 
 ui <- fluidPage(
   tags$head(tags$title("Projektant starterów"), tags$style(HTML(styl)), tags$script(HTML(skrypt))),
   div(class = "uklad",
     div(class = "panel",
       h1("Projektant starterów"),
-      textAreaInput("wejscie", "Sekwencja, FASTA lub numer accession", rows = 6,
-                    width = "100%", placeholder = "np. NM_002046"),
-      actionLink("przyklad", "Wstaw przykład: ludzki gen GAPDH", class = "przyklad"),
-      textInput("baza", "Sprawdź specyficzność w (opcjonalnie)", width = "100%",
-                placeholder = "accession po przecinku"),
+      radioButtons("zakladka", NULL, inline = TRUE,
+                   choices = c("Projektuj" = "projekt", "Sprawdź własne" = "sprawdz")),
+
+      conditionalPanel("input.zakladka == 'projekt'",
+        textAreaInput("wejscie", "Sekwencja, FASTA lub numer accession", rows = 6,
+                      width = "100%", placeholder = "np. NM_002046"),
+        actionLink("przyklad", "Wstaw przykład: ludzki gen GAPDH", class = "przyklad"),
+        selectInput("zastosowanie", "Zastosowanie", width = "100%",
+                    choices = c("PCR standardowy (70–1000 pz)" = "pcr",
+                                "qPCR, krótki produkt (70–200 pz)" = "qpcr",
+                                "Klonowanie, dłuższy produkt (100–3000 pz)" = "klon")),
+        textInput("baza", "Sprawdź specyficzność w (opcjonalnie)", width = "100%",
+                  placeholder = "accession po przecinku"),
+        tags$details(
+          tags$summary("Ogony 5′ (klonowanie)"),
+          wybor_enzymu("enz_f", "Miejsce enzymu na starterze F"),
+          textInput("klamra_f", "Dodatkowe zasady przed miejscem, F (np. CAGTCA)"),
+          wybor_enzymu("enz_r", "Miejsce enzymu na starterze R"),
+          textInput("klamra_r", "Dodatkowe zasady przed miejscem, R"),
+          selectizeInput("enz_pokaz", "Zaznacz na sekwencji miejsca enzymów", multiple = TRUE,
+                         choices = names(ENZYMY), width = "100%")),
+        tags$details(
+          tags$summary("Parametry zaawansowane"),
+          div(class = "dwa",
+            liczba("prod_min", "Produkt min (pz)", 70), liczba("prod_max", "Produkt max (pz)", 1000),
+            liczba("tm_min", "Tm min (°C)", 57), liczba("tm_max", "Tm max (°C)", 63),
+            liczba("tm_opt", "Tm optymalna", 60), liczba("tm_roznica", "Maks. różnica Tm", 3),
+            liczba("dl_min", "Długość min", 18), liczba("dl_max", "Długość max", 25),
+            liczba("dl_opt", "Długość optymalna", 20), liczba("ile", "Liczba par", 10),
+            liczba("gc_min", "GC min (%)", 40), liczba("gc_max", "GC max (%)", 60),
+            textInput("zakres_f", "Zakres F (od-do)"), textInput("zakres_r", "Zakres R (od-do)")),
+          textInput("wlasny_f", "Własny starter F (5'→3')", width = "100%"),
+          textInput("wlasny_r", "Własny starter R (5'→3')", width = "100%"),
+          checkboxInput("preferuj_3", "Preferuj okolice końca 3'"))),
+
+      conditionalPanel("input.zakladka == 'sprawdz'",
+        textAreaInput("szablon2", "Matryca (opcjonalnie): sekwencja lub accession", rows = 4,
+                      width = "100%", placeholder = "Podaj, aby znaleźć miejsca przyłączenia"),
+        textInput("chk_f", "Starter forward (5'→3')", width = "100%"),
+        textInput("chk_r", "Starter reverse (5'→3')", width = "100%")),
+
       tags$details(
-        tags$summary("Parametry zaawansowane"),
+        tags$summary("Warunki reakcji"),
         div(class = "dwa",
-          liczba("prod_min", "Produkt min (pz)", 70), liczba("prod_max", "Produkt max (pz)", 1000),
-          liczba("tm_min", "Tm min (°C)", 57), liczba("tm_max", "Tm max (°C)", 63),
-          liczba("tm_opt", "Tm optymalna", 60), liczba("tm_roznica", "Maks. różnica Tm", 3),
-          liczba("dl_min", "Długość min", 18), liczba("dl_max", "Długość max", 25),
-          liczba("dl_opt", "Długość optymalna", 20), liczba("ile", "Liczba par", 10),
-          liczba("gc_min", "GC min (%)", 40), liczba("gc_max", "GC max (%)", 60),
-          textInput("zakres_f", "Zakres F (od-do)"), textInput("zakres_r", "Zakres R (od-do)")),
-        textInput("wlasny_f", "Własny starter F (5'→3')", width = "100%"),
-        textInput("wlasny_r", "Własny starter R (5'→3')", width = "100%"),
-        checkboxInput("preferuj_3", "Preferuj okolice końca 3'")),
-      actionButton("start", "Zaprojektuj startery")),
-    div(uiOutput("wyniki")))
+          liczba("na", "Na⁺/K⁺ (mM)", 50), liczba("mg", "Mg²⁺ (mM)", 1.5),
+          liczba("dntp", "dNTP (mM)", 0.6), liczba("oligo", "Starter (nM)", 50))),
+
+      conditionalPanel("input.zakladka == 'projekt'",
+        actionButton("start", "Zaprojektuj startery", class = "btn-glowny")),
+      conditionalPanel("input.zakladka == 'sprawdz'",
+        actionButton("sprawdz", "Sprawdź startery", class = "btn-glowny"))),
+
+    div(
+      conditionalPanel("input.zakladka == 'projekt'", uiOutput("wyniki")),
+      conditionalPanel("input.zakladka == 'sprawdz'", uiOutput("sprawdzenie"))))
 )
+
+# --- pomocnicze ------------------------------------------------------------------
 
 zakres <- function(x, nazwa) {
   if (!nzchar(trimws(x))) return(NULL)
@@ -75,7 +151,33 @@ zakres <- function(x, nazwa) {
 
 pusty_na_null <- function(x) if (nzchar(trimws(x))) trimws(x) else NULL
 
-# Mapka: każda para w osobnym wierszu, w skali całej matrycy
+# Silnik umie czytać pliki z dysku, więc w aplikacji dopuszczamy tylko sekwencję lub accession
+normalizuj_wejscie <- function(x) {
+  x <- trimws(x)
+  if (!nzchar(x)) stop("Wklej sekwencję albo wpisz numer accession.")
+  if (file.exists(x)) stop("Wpisz sekwencję lub numer accession, nie nazwę pliku.")
+  if (grepl("^[A-Za-z]{1,2}_?[0-9]{5,}(\\.[0-9]+)?$", x)) x <- toupper(x)
+  x
+}
+
+normalizuj_baze <- function(b) {
+  b <- trimws(b)
+  if (!nzchar(b)) return(NULL)
+  if (file.exists(b) || !grepl("^[A-Za-z0-9_.]+( *, *[A-Za-z0-9_.]+)*$", b))
+    stop("W polu specyficzności wpisz numery accession oddzielone przecinkami.")
+  b
+}
+
+chip <- function(ok, tekst) span(class = paste("chip", if (ok) "ok" else "zle"), tekst)
+
+tabela_html <- function(d) {
+  tags$table(class = "tab",
+    tags$thead(tags$tr(lapply(names(d), tags$th))),
+    tags$tbody(lapply(seq_len(nrow(d)), function(i)
+      tags$tr(lapply(d[i, ], function(v) tags$td(as.character(v)))))))
+}
+
+# Mapka: każda para w osobnym wierszu, w skali całej matrycy; kliknięcie wybiera parę
 mapka <- function(w, n) {
   X <- function(poz) 20 + 930 * poz / n
   y <- 40 + 28 * (seq_len(nrow(w)) - 1)
@@ -86,70 +188,97 @@ mapka <- function(w, n) {
   a <- X(w$start_f); b <- X(w$koniec_r)
   lf <- pmax(930 * nchar(w$forward) / n, 9); lr <- pmax(930 * nchar(w$reverse) / n, 9)
   wiersze <- sprintf(paste0(
-    "<a href='#para%d'><title>Para %d: %d pz</title>",
+    "<g class='wiersz-mapy' onclick='wybierz(%d)'><title>Para %d: %d pz. Kliknij, aby zobaczyć szczegóły</title>",
     "<rect x='20' y='%d' width='930' height='22' fill='transparent'/>",
     "<line x1='20' x2='950' y1='%d' y2='%d' stroke='#d3dde3' stroke-width='2'/>",
     "<line x1='%.1f' x2='%.1f' y1='%d' y2='%d' stroke='#12263a' stroke-width='4'/>",
     "<path d='M%.1f %dh%.1fl6 7h-%.1fz' fill='#0b7a75'/>",
     "<path d='M%.1f %dh-%.1fl-6 -7h%.1fz' fill='#b5367a'/>",
-    "<text x='958' y='%d' font-size='12' fill='#12263a'>%d</text></a>"),
-    seq_along(y), seq_along(y), as.integer(w$produkt_pz), y - 11, y, y, a, b, y, y,
+    "<text x='958' y='%d' font-size='12' fill='#12263a'>%d</text></g>"),
+    seq_along(y), seq_along(y), as.integer(w$produkt_calk), y - 11, y, y, a, b, y, y,
     a, y - 8, lf, lf + 6, b, y + 8, lr, lr + 6, y + 4, seq_along(y))
   HTML(paste0("<svg viewBox='0 0 980 ", H, "' role='img' aria-label='Położenie par starterów na matrycy'>",
               paste(podz, collapse = ""), paste(wiersze, collapse = ""), "</svg>"))
 }
 
-starter_ui <- function(nazwa, klasa, seq, tm, gc, poz) {
+# Starter z kolorowym ogonem 5' i przyciskiem kopiowania pełnej sekwencji
+starter_ui <- function(nazwa, klasa, ogon, seq, tm, tm_pelny, gc, poz) {
+  tm_txt <- if (nzchar(ogon)) sprintf("Tm %.1f °C (z ogonem %.1f °C)", tm, tm_pelny) else sprintf("Tm %.1f °C", tm)
   div(class = paste("starter", klasa),
     div(class = "opis", nazwa, tags$button("Kopiuj", class = "kopiuj", type = "button",
-                                           `data-seq` = seq, onclick = "kopiuj(this)")),
-    div(class = "seq", paste0("5'-", seq, "-3'")),
-    div(class = "opis", sprintf("Tm %.1f °C, GC %.1f%%, %d nt, %s", tm, gc, nchar(seq), poz)))
+                                           `data-seq` = paste0(ogon, seq), onclick = "kopiuj(this)")),
+    div(class = "seq", "5'-", span(class = "ogon", ogon), seq, "-3'"),
+    div(class = "opis", sprintf("%s, GC %.1f%%, %d nt, %s", tm_txt, gc, nchar(seq), poz)))
 }
 
 karta <- function(x, i) {
   spec <- if (is.null(x$uboczne)) span(class = "opis", "Specyficzność niesprawdzona")
     else if (x$uboczne == 0) span(class = "ok", "Brak produktów ubocznych w bazie")
     else span(class = "zle", paste0("Produkty uboczne: ", x$uboczne, ". ", x$gdzie))
-  div(class = "karta", id = paste0("para", i),
-    div(class = "gora", tags$b(paste("Para", i)), span(paste("Produkt", x$produkt_pz, "pz"))),
-    starter_ui("Forward", "", x$forward, x$tm_f, x$gc_f, paste("od pozycji", x$start_f)),
-    starter_ui("Reverse", "rev", x$reverse, x$tm_r, x$gc_r, paste("do pozycji", x$koniec_r)),
+  rozmiar <- if (x$produkt_calk != x$produkt_pz)
+    sprintf("Produkt %d pz (z ogonami %d pz)", x$produkt_pz, x$produkt_calk) else sprintf("Produkt %d pz", x$produkt_pz)
+  div(class = paste("karta para", if (i == 1) "wybrana" else ""), id = paste0("para", i),
+    div(class = "gora", tags$b(paste("Para", i)), span(rozmiar)),
+    starter_ui("Forward", "", x$ogon_f, x$forward, x$tm_f, x$tm_f_pelny, x$gc_f, paste("od pozycji", x$start_f)),
+    starter_ui("Reverse", "rev", x$ogon_r, x$reverse, x$tm_r, x$tm_r_pelny, x$gc_r, paste("do pozycji", x$koniec_r)),
+    div(class = "opis", sprintf("Ta ≈ %.1f °C", x$ta)),
     spec,
-    tags$button("Kopiuj parę", class = "kopiuj", type = "button", onclick = "kopiuj(this)",
-                `data-seq` = paste0("F: ", x$forward, "\nR: ", x$reverse)))
+    div(class = "przyciski",
+      tags$button("Pokaż na sekwencji", class = "kopiuj", type = "button", onclick = sprintf("wybierz(%d)", i)),
+      tags$button("Kopiuj parę", class = "kopiuj", type = "button", onclick = "kopiuj(this)",
+                  `data-seq` = paste0("F: ", x$forward_pelny, "\nR: ", x$reverse_pelny))))
 }
+
+legenda <- HTML(paste0("<div class='legenda'><i style='background:#0b7a75'></i>forward",
+  "<i style='background:#b5367a'></i>reverse (zaznaczony na nici +)",
+  "<i style='background:#dde8ee'></i>produkt<i style='background:#f4cf5b'></i>miejsce enzymu</div>"))
+
+# --- serwer ----------------------------------------------------------------------
 
 server <- function(input, output, session) {
   observeEvent(input$przyklad, updateTextAreaInput(session, "wejscie", value = "NM_002046"))
+  observeEvent(input$zastosowanie, {
+    z <- switch(input$zastosowanie, qpcr = c(70, 200), klon = c(100, 3000), c(70, 1000))
+    updateNumericInput(session, "prod_min", value = z[1])
+    updateNumericInput(session, "prod_max", value = z[2])
+  })
 
+  warunki <- function() {
+    w <- list(na = input$na, mg = input$mg, dntp = input$dntp, oligo = input$oligo)
+    if (anyNA(unlist(w)) || any(unlist(w) < 0) || w$oligo <= 0)
+      stop("Warunki reakcji muszą być liczbami dodatnimi (stężenie startera) lub nieujemnymi.")
+    w
+  }
+
+  sel <- reactiveVal(1L)
+  observeEvent(input$wybor, sel(as.integer(input$wybor)))
+
+  # --- projektowanie
   wynik <- eventReactive(input$start, {
     withProgress(message = "Szukam starterów…", tryCatch({
-      wej <- trimws(input$wejscie)
-      if (!nzchar(wej)) stop("Wklej sekwencję albo wpisz numer accession.")
-      b <- trimws(input$baza)
-      # silnik umie czytać pliki, więc w aplikacji publicznej blokujemy ścieżki
-      if (file.exists(wej) || (nzchar(b) && (file.exists(b) ||
-          !grepl("^[A-Za-z0-9_.]+( *, *[A-Za-z0-9_.]+)*$", b))))
-        stop("Wpisz sekwencję lub numer accession, nie nazwę pliku.")
+      wej <- normalizuj_wejscie(input$wejscie)
       pola <- c("tm_min", "tm_opt", "tm_max", "tm_roznica", "dl_min", "dl_opt", "dl_max",
                 "gc_min", "gc_max", "ile")
       p <- setNames(lapply(pola, function(id) input[[id]]), pola)
       p$produkt <- c(input$prod_min, input$prod_max)
       if (anyNA(unlist(p))) stop("Uzupełnij wszystkie parametry liczbowe.")
-      p <- c(p, list(zakres_f = zakres(input$zakres_f, "F"), zakres_r = zakres(input$zakres_r, "R"),
-                     wlasny_f = pusty_na_null(input$wlasny_f), wlasny_r = pusty_na_null(input$wlasny_r),
-                     preferuj_3 = input$preferuj_3))
+      p <- c(p, warunki(), list(zakres_f = zakres(input$zakres_f, "F"), zakres_r = zakres(input$zakres_r, "R"),
+                                wlasny_f = pusty_na_null(input$wlasny_f), wlasny_r = pusty_na_null(input$wlasny_r),
+                                preferuj_3 = input$preferuj_3))
+      ogon_f <- zbuduj_ogon(input$enz_f, input$klamra_f)
+      ogon_r <- zbuduj_ogon(input$enz_r, input$klamra_r)
       szablon <- wczytaj_sekwencje(wej)
       if (nchar(szablon) > 20000) stop("Sekwencja może mieć najwyżej 20 000 pz.")
       if (p$ile < 1 || p$ile > 30) stop("Liczba par musi być od 1 do 30.")
-      baza <- pusty_na_null(input$baza)
+      baza <- normalizuj_baze(input$baza)
       uwaga <- "Brak par spełniających kryteria."
       w <- withCallingHandlers(
         if (is.null(baza)) do.call(zaprojektuj_startery, c(list(szablon), p))
         else do.call(zaprojektuj_specyficzne, c(list(szablon, baza), p)),
         message = function(m) { uwaga <<- conditionMessage(m); invokeRestart("muffleMessage") })
-      list(w = w, n = nchar(szablon), uwaga = uwaga)
+      if (nrow(w)) w <- dodaj_ogony(w, ogon_f, ogon_r, p)
+      enz <- unique(c(input$enz_f, input$enz_r)); enz <- enz[nzchar(enz)]
+      list(w = w, szablon = szablon, n = nchar(szablon), uwaga = uwaga, enz = enz)
     }, error = function(e) {
       tekst <- conditionMessage(e)
       if (grepl("cannot open", tekst))
@@ -157,23 +286,144 @@ server <- function(input, output, session) {
       list(blad = tekst)
     }))
   })
+  observeEvent(wynik(), sel(1L))
 
   output$wyniki <- renderUI({
     if (input$start == 0) return(div(class = "panel",
-      "Podaj sekwencję i kliknij „Zaprojektuj startery”. Tu pojawi się mapka i lista par."))
+      "Podaj sekwencję i kliknij „Zaprojektuj startery”. Tu pojawi się mapka, szczegóły wybranej pary i lista par."))
     r <- wynik()
     if (!is.null(r$blad)) return(div(class = "panel zle", r$blad))
     if (!nrow(r$w)) return(div(class = "panel", r$uwaga, " Poszerz zakres Tm, GC lub długości produktu."))
     tagList(
       div(class = "mapa",
-        div(class = "opis", paste("Matryca:", r$n, "pz. Kliknij wiersz, aby wyróżnić kartę pary.")),
+        div(class = "opis", paste("Matryca:", r$n, "pz. Kliknij wiersz, aby zobaczyć szczegóły pary.")),
         mapka(r$w, r$n)),
-      downloadButton("csv", "Pobierz CSV"),
+      downloadButton("csv", "Pobierz wszystkie pary (CSV)"),
+      uiOutput("szczegoly"),
       div(class = "karty", lapply(seq_len(nrow(r$w)), function(i) karta(r$w[i, ], i))))
+  })
+
+  output$szczegoly <- renderUI({
+    r <- wynik()
+    req(is.null(r$blad), nrow(r$w) > 0)
+    i <- min(sel(), nrow(r$w)); x <- r$w[i, ]
+    amplikon <- substr(r$szablon, x$start_f, x$koniec_r)
+    ciecia <- ciecia_enzymow(amplikon)
+    pokaz <- union(r$enz, input$enz_pokaz)
+    ostrz <- lapply(r$enz, function(e)
+      if (ciecia[[e]] > 0)
+        div(class = "uwaga zle", sprintf("%s tnie wewnątrz produktu (%d razy). Do klonowania tym enzymem wybierz inną parę lub enzym.", e, ciecia[[e]]))
+      else div(class = "uwaga ok", sprintf("%s nie tnie wewnątrz produktu.", e)))
+    rozmiar <- if (x$produkt_calk != x$produkt_pz)
+      sprintf("produkt %d pz (z ogonami %d pz)", x$produkt_pz, x$produkt_calk) else sprintf("produkt %d pz", x$produkt_pz)
+    div(id = "szczegoly", class = "karta szczegoly",
+      div(class = "gora", tags$b(sprintf("Wybrana para: %d", i)), span(rozmiar)),
+      div(class = "kolumny",
+        div(
+          starter_ui("Forward", "", x$ogon_f, x$forward, x$tm_f, x$tm_f_pelny, x$gc_f, paste("od pozycji", x$start_f)),
+          starter_ui("Reverse", "rev", x$ogon_r, x$reverse, x$tm_r, x$tm_r_pelny, x$gc_r, paste("do pozycji", x$koniec_r)),
+          div(class = "opis", sprintf("Orientacyjna temperatura przyłączania Ta ≈ %.1f °C (niższe Tm − 5 °C)", x$ta)),
+          ostrz,
+          div(class = "uwaga",
+              tags$b("Tną raz w produkcie: "), paste(c(names(ciecia)[ciecia == 1], if (!any(ciecia == 1)) "żaden"), collapse = ", ")),
+          div(class = "uwaga",
+              tags$b("Nie tną: "), paste(c(names(ciecia)[ciecia == 0], if (!any(ciecia == 0)) "żaden"), collapse = ", "))),
+        div(class = "zel", HTML(zel_svg(x$produkt_calk)),
+            div(class = "opis", "Wirtualny żel: drabina i prążek produktu"))),
+      HTML(widok_sekwencji(r$szablon, x, enzymy = pokaz)), legenda,
+      div(class = "przyciski",
+        tags$button("Kopiuj sekwencję produktu", class = "kopiuj", type = "button", onclick = "kopiuj(this)",
+                    `data-seq` = sekwencja_produktu(r$szablon, x)),
+        downloadButton("zamowienie", "Pobierz do zamówienia (CSV)")))
   })
 
   output$csv <- downloadHandler("wyniki.csv",
     function(plik) write.csv(wynik()$w, plik, row.names = FALSE))
+
+  output$zamowienie <- downloadHandler(
+    filename = function() sprintf("startery_para%d.csv", min(sel(), nrow(wynik()$w))),
+    content = function(plik) {
+      r <- wynik(); i <- min(sel(), nrow(r$w)); x <- r$w[i, ]
+      pelne <- c(x$forward_pelny, x$reverse_pelny)
+      write.csv(data.frame(nazwa = sprintf("Para%d_%s", i, c("F", "R")), sekwencja_5_3 = pelne,
+                           dlugosc_nt = nchar(pelne), tm_czesci_przyl_C = c(x$tm_f, x$tm_r)),
+                plik, row.names = FALSE)
+    })
+
+  # --- sprawdzanie własnych starterów
+  sprawdzenie <- eventReactive(input$sprawdz, {
+    tryCatch({
+      p <- warunki()
+      f <- if (nzchar(trimws(input$chk_f))) czysc_starter(input$chk_f, "forward")
+      r <- if (nzchar(trimws(input$chk_r))) czysc_starter(input$chk_r, "reverse")
+      if (is.null(f) && is.null(r)) stop("Wpisz co najmniej jeden starter.")
+      szablon <- NULL
+      if (nzchar(trimws(input$szablon2))) {
+        szablon <- wczytaj_sekwencje(normalizuj_wejscie(input$szablon2))
+        if (nchar(szablon) > 20000) stop("Sekwencja może mieć najwyżej 20 000 pz.")
+      }
+      opisz <- function(nazwa, s) if (!is.null(s))
+        list(nazwa = nazwa, a = analiza_startera(s, p), traf = if (!is.null(szablon)) dopasowania(s, szablon))
+      st <- Filter(Negate(is.null), list(opisz("Forward", f), opisz("Reverse", r)))
+      para <- NULL
+      if (!is.null(f) && !is.null(r)) {
+        af <- st[[1]]$a; ar <- st[[2]]$a
+        para <- list(dtm = abs(af$tm - ar$tm), ta = min(af$tm, ar$tm) - 5,
+                     dimer = max_komplementarnosc(f, r), dimer3 = max_komplementarnosc(f, r, TRUE),
+                     produkty = if (!is.null(szablon)) produkty_pary(st[[1]]$traf, st[[2]]$traf, nchar(f), nchar(r)))
+      }
+      list(startery = st, para = para, ma_szablon = !is.null(szablon))
+    }, error = function(e) {
+      tekst <- conditionMessage(e)
+      if (grepl("cannot open", tekst)) tekst <- "Nie udało się pobrać danych z NCBI. Sprawdź numer accession i internet."
+      list(blad = tekst)
+    })
+  })
+
+  output$sprawdzenie <- renderUI({
+    if (input$sprawdz == 0) return(div(class = "panel",
+      "Wpisz jeden lub dwa startery i kliknij „Sprawdź startery”. Pokażę Tm, GC, spinki, dimery, a po podaniu matrycy także miejsca przyłączenia i produkt."))
+    r <- sprawdzenie()
+    if (!is.null(r$blad)) return(div(class = "panel zle", r$blad))
+    tagList(
+      lapply(r$startery, function(s) {
+        a <- s$a
+        zle_dimer <- a$dimer >= 8 || a$dimer3 >= 4
+        traf <- if (!r$ma_szablon) NULL else if (!nrow(s$traf)) div(class = "uwaga zle",
+          "Nie znaleziono miejsca przyłączenia w matrycy (do 3 niedopasowań).")
+        else tabela_html(data.frame(
+          Pozycja = sprintf("%d–%d", s$traf$poz, s$traf$poz + a$dl - 1L)[seq_len(min(8, nrow(s$traf)))],
+          Orientacja = ifelse(s$traf$nic == "+", "jak forward (nić +)", "jak reverse (nić −)")[seq_len(min(8, nrow(s$traf)))],
+          Niedopasowania = s$traf$niedop[seq_len(min(8, nrow(s$traf)))], check.names = FALSE))
+        div(class = "karta sprawdz-karta",
+          div(class = "gora", tags$b(s$nazwa), span(sprintf("%d nt", a$dl))),
+          div(class = "seq", paste0("5'-", a$seq, "-3'")),
+          div(chip(a$dl >= 18 && a$dl <= 25, sprintf("długość %d nt", a$dl)),
+              chip(a$gc >= 40 && a$gc <= 60, sprintf("GC %.1f%%", a$gc)),
+              chip(a$tm >= 55 && a$tm <= 65, sprintf("Tm %.1f °C", a$tm)),
+              chip(a$klamra, if (a$klamra) "G/C na końcu 3′" else "brak G/C na końcu 3′"),
+              chip(!a$spinka, if (a$spinka) "możliwa spinka" else "brak spinek"),
+              chip(!zle_dimer, if (zle_dimer) "możliwy self-dimer" else "brak self-dimeru")),
+          traf)
+      }),
+      if (!is.null(r$para)) {
+        pa <- r$para
+        zle_c <- pa$dimer >= 8 || pa$dimer3 >= 4
+        div(class = "karta sprawdz-karta",
+          div(class = "gora", tags$b("Para")),
+          div(chip(pa$dtm <= 3, sprintf("różnica Tm %.1f °C", pa$dtm)),
+              chip(!zle_c, if (zle_c) "możliwy dimer F+R" else "brak dimeru F+R"),
+              chip(TRUE, sprintf("Ta ≈ %.1f °C", pa$ta))),
+          if (r$ma_szablon) {
+            if (is.null(pa$produkty) || !nrow(pa$produkty))
+              div(class = "uwaga zle", "Ta para nie daje produktu w podanej matrycy.")
+            else tabela_html(data.frame(Od = pa$produkty$od, Do = pa$produkty$do,
+                                        `Długość (pz)` = pa$produkty$produkt_pz,
+                                        `Niedop. F` = pa$produkty$niedop_f, `Niedop. R` = pa$produkty$niedop_r,
+                                        check.names = FALSE))
+          })
+      })
+  })
 }
 
 shinyApp(ui, server)

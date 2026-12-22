@@ -1,0 +1,138 @@
+# Narzędzia v0.4: ogony 5', enzymy restrykcyjne, widok sekwencji, wirtualny żel, analiza własnych starterów.
+# Wymaga wcześniej wczytanego R/primer_design.R i R/specificity.R.
+
+# Popularne enzymy (wszystkie miejsca są palindromami, więc wystarczy szukać na jednej nici)
+ENZYMY <- c(
+  BamHI = "GGATCC", BglII = "AGATCT", ClaI = "ATCGAT", EcoRI = "GAATTC", EcoRV = "GATATC",
+  HindIII = "AAGCTT", KpnI = "GGTACC", NcoI = "CCATGG", NdeI = "CATATG", NheI = "GCTAGC",
+  NotI = "GCGGCCGC", PstI = "CTGCAG", SacI = "GAGCTC", SalI = "GTCGAC", SmaI = "CCCGGG",
+  SpeI = "ACTAGT", XbaI = "TCTAGA", XhoI = "CTCGAG"
+)
+
+# Pozycje (początki) wszystkich wystąpień motywu w sekwencji
+pozycje_miejsca <- function(seq, motyw) {
+  p <- gregexpr(motyw, seq, fixed = TRUE)[[1]]
+  if (p[1] == -1) integer(0) else as.integer(p)
+}
+
+# Ogon 5' = dodatkowe zasady ("klamra") + miejsce enzymu. Zwraca napis ACGT (może być pusty).
+zbuduj_ogon <- function(enzym = "", klamra = "") {
+  k <- toupper(gsub("[^A-Za-z]", "", klamra))
+  if (grepl("[^ACGT]", k)) stop("Dodatkowe zasady ogona mogą zawierać tylko A, C, G, T.")
+  miejsce <- if (length(enzym) == 1 && enzym %in% names(ENZYMY)) ENZYMY[[enzym]] else ""
+  paste0(k, miejsce)
+}
+
+# Ile razy każdy enzym tnie w danej sekwencji (nazwany wektor liczb)
+ciecia_enzymow <- function(seq, enzymy = names(ENZYMY)) {
+  vapply(enzymy, function(e) length(pozycje_miejsca(seq, ENZYMY[[e]])), 0L)
+}
+
+# Dokleja do tabeli par pełne startery (z ogonami), długość całego produktu, Tm i orientacyjne Ta.
+dodaj_ogony <- function(w, ogon_f = "", ogon_r = "", p = domyslne()) {
+  tm_pelny <- function(s) vapply(s, tm_nn, 0, na = p$na, mg = p$mg, dntp = p$dntp,
+                                 oligo = p$oligo, USE.NAMES = FALSE)
+  w$ogon_f <- rep(ogon_f, nrow(w)); w$ogon_r <- rep(ogon_r, nrow(w))
+  w$forward_pelny <- paste0(ogon_f, w$forward)
+  w$reverse_pelny <- paste0(ogon_r, w$reverse)
+  w$produkt_calk <- w$produkt_pz + nchar(ogon_f) + nchar(ogon_r)
+  w$tm_f_pelny <- round(tm_pelny(w$forward_pelny), 1)
+  w$tm_r_pelny <- round(tm_pelny(w$reverse_pelny), 1)
+  w$ta <- round(pmin(w$tm_f, w$tm_r) - 5, 1)   # reguła kciuka: niższe Tm - 5 °C
+  w
+}
+
+# Sekwencja produktu z ogonami, 5'->3' po nici plus
+sekwencja_produktu <- function(szablon, wiersz) {
+  paste0(wiersz$ogon_f, substr(szablon, wiersz$start_f, wiersz$koniec_r), revcomp(wiersz$ogon_r))
+}
+
+# HTML widoku sekwencji: fragment matrycy z kontekstem, starter F, starter R i wybrane miejsca enzymów.
+# Kody klas: k0 kontekst, k1 produkt, k2 forward, k3 reverse, k4 miejsce enzymu.
+widok_sekwencji <- function(szablon, wiersz, enzymy = character(0), kontekst = 60, szer = 60) {
+  n <- nchar(szablon)
+  od <- max(1L, wiersz$start_f - kontekst)
+  do <- min(n, wiersz$koniec_r + kontekst)
+  kod <- integer(n)
+  kod[wiersz$start_f:wiersz$koniec_r] <- 1L
+  for (e in intersect(enzymy, names(ENZYMY))) {
+    for (p0 in pozycje_miejsca(szablon, ENZYMY[[e]]))
+      kod[p0:(p0 + nchar(ENZYMY[[e]]) - 1L)] <- 4L
+  }
+  kod[wiersz$start_f:(wiersz$start_f + nchar(wiersz$forward) - 1L)] <- 2L
+  kod[(wiersz$koniec_r - nchar(wiersz$reverse) + 1L):wiersz$koniec_r] <- 3L
+
+  znaki <- strsplit(substr(szablon, od, do), "")[[1]]
+  k <- kod[od:do]
+  idx <- seq_along(znaki)
+  grupy <- split(idx, (idx - 1L) %/% szer)
+  wiersze <- vapply(grupy, function(i) {
+    r <- rle(k[i])
+    koniec <- cumsum(r$lengths); pocz <- koniec - r$lengths + 1L
+    spany <- vapply(seq_along(r$values), function(m)
+      sprintf("<span class='k%d'>%s</span>", r$values[m], paste(znaki[i[pocz[m]:koniec[m]]], collapse = "")), "")
+    sprintf("<div class='wiersz'><span class='nr'>%d</span>%s</div>", od + i[1] - 1L, paste(spany, collapse = ""))
+  }, "")
+  paste0("<div class='widok-seq'>", paste(wiersze, collapse = ""), "</div>")
+}
+
+# SVG wirtualnego żelu: drabina i prążek produktu (skala logarytmiczna)
+zel_svg <- function(bp, drabina = c(100, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000)) {
+  gora <- log10(5000); dol <- log10(100)
+  y <- function(x) 18 + (gora - log10(pmin(pmax(x, 100), 5000))) / (gora - dol) * 164
+  prazki <- sprintf("<rect x='44' y='%.1f' width='48' height='2.5' fill='#cfd9df'/><text x='38' y='%.1f' font-size='9' text-anchor='end' fill='#9fb3c1'>%d</text>",
+                    y(drabina) - 1, y(drabina) + 3, as.integer(drabina))
+  uwaga <- if (bp > 5000) "<text x='145' y='196' font-size='9' text-anchor='middle' fill='#9fb3c1'>&gt; 5000 pz</text>" else ""
+  sprintf(paste0("<svg viewBox='0 0 190 200' role='img' aria-label='Wirtualny żel agarozowy'>",
+                 "<rect width='190' height='200' rx='6' fill='#12263a'/>%s",
+                 "<rect x='118' y='14' width='54' height='6' rx='2' fill='#0b2030'/>",
+                 "<rect x='118' y='%.1f' width='54' height='3.5' fill='#ffffff'/>",
+                 "<text x='145' y='%.1f' font-size='10' text-anchor='middle' fill='#ffffff'>%d pz</text>%s</svg>"),
+          paste(prazki, collapse = ""), y(bp) - 1.5, min(y(bp) + 15, 192), as.integer(bp), uwaga)
+}
+
+# --- Analiza własnych starterów -------------------------------------------------
+
+czysc_starter <- function(x, nazwa) {
+  s <- toupper(gsub("[^A-Za-z]", "", x))
+  s <- chartr("U", "T", s)
+  if (nchar(s) < 10) stop("Starter ", nazwa, " jest za krótki (min. 10 nt).")
+  if (nchar(s) > 80) stop("Starter ", nazwa, " jest za długi (maks. 80 nt).")
+  if (grepl("[^ACGT]", s)) stop("Starter ", nazwa, " może zawierać tylko A, C, G, T.")
+  s
+}
+
+analiza_startera <- function(s, p = domyslne()) {
+  list(seq = s, dl = nchar(s), gc = gc_procent(s),
+       tm = tm_nn(s, na = p$na, mg = p$mg, dntp = p$dntp, oligo = p$oligo),
+       spinka = ma_hairpin(s),
+       dimer = max_komplementarnosc(s, s), dimer3 = max_komplementarnosc(s, s, TRUE),
+       klamra = grepl("[GC]$", s))
+}
+
+# Gdzie starter może się przyłączyć w matrycy (do 3 niedopasowań, maks. 1 w ostatnich 5 zasadach od 3')
+dopasowania <- function(starter, szablon, max_mm = 3) {
+  m <- miejsca(starter, szablon, max_mm = max_mm, max_mm3 = 1)
+  if (!nrow(m)) return(data.frame(poz = integer(0), nic = character(0), niedop = integer(0)))
+  L <- nchar(starter)
+  cel <- ifelse(m$nic == "+", starter, revcomp(starter))
+  frag <- substring(szablon, m$poz, m$poz + L - 1L)
+  nd <- vapply(seq_along(frag), function(i) sum(strsplit(frag[i], "")[[1]] != strsplit(cel[i], "")[[1]]), 0L)
+  d <- data.frame(poz = m$poz, nic = m$nic, niedop = nd, stringsAsFactors = FALSE)
+  d[order(d$niedop, d$poz), ]
+}
+
+# Produkty, które daje para: forward na nici plus + reverse na nici minus
+produkty_pary <- function(df_f, df_r, lf, lr, max_produkt = 4000) {
+  a <- df_f[df_f$nic == "+", ]; b <- df_r[df_r$nic == "-", ]
+  if (!nrow(a) || !nrow(b)) return(data.frame())
+  g <- expand.grid(i = seq_len(nrow(a)), j = seq_len(nrow(b)))
+  od <- a$poz[g$i]; do <- b$poz[g$j] + lr - 1L
+  ok <- b$poz[g$j] >= od + lf & (do - od + 1L) <= max_produkt
+  if (!any(ok)) return(data.frame())
+  g <- g[ok, ]
+  d <- data.frame(od = a$poz[g$i], do = b$poz[g$j] + lr - 1L, produkt_pz = b$poz[g$j] + lr - a$poz[g$i],
+                  niedop_f = a$niedop[g$i], niedop_r = b$niedop[g$j])
+  d <- d[order(d$niedop_f + d$niedop_r, d$produkt_pz), ]
+  head(d, 10)
+}
