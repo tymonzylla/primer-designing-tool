@@ -13,8 +13,10 @@ h1{font-size:28px;font-weight:600;margin:0 0 16px}
 .panel,.mapa,.karta{background:var(--biel);border:1px solid var(--linia);border-radius:8px;padding:18px}
 .panel{align-self:start}
 textarea,.seq{font-family:'IBM Plex Mono',monospace}
-summary{cursor:pointer;margin:8px 0 14px;font-weight:600}
-.dwa{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+summary{display:list-item;cursor:pointer;margin:8px 0 14px;font-weight:600}
+.dwa{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px;align-items:end}
+.panel .shiny-input-container{width:100%!important}
+.dwa label{font-size:13px}
 #start{width:100%;background:var(--tusz);color:#fff;border:0;padding:12px;font-weight:600}
 .mapa{margin-bottom:20px}.mapa svg{width:100%;height:auto}
 .karty{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px;margin-top:14px}
@@ -27,12 +29,13 @@ summary{cursor:pointer;margin:8px 0 14px;font-weight:600}
 .seq{font-size:15px;word-break:break-all}
 .opis{color:var(--szary);font-size:13px}
 .kopiuj{border:1px solid var(--linia);background:none;border-radius:4px;font-size:12px;margin-left:8px}
+.przyklad{padding:0;margin:-8px 0 14px;font-size:13px}
 .ok{color:var(--f)}.zle{color:var(--r)}
 "
 
 skrypt <- "
 function kopiuj(b){navigator.clipboard.writeText(b.dataset.seq).then(function(){
-  b.textContent='Skopiowano';setTimeout(function(){b.textContent='Kopiuj'},1500)})}
+  var t=b.textContent;b.textContent='Skopiowano';setTimeout(function(){b.textContent=t},1500)})}
 "
 
 liczba <- function(id, etykieta, wartosc) numericInput(id, etykieta, wartosc)
@@ -44,6 +47,7 @@ ui <- fluidPage(
       h1("Projektant starterów"),
       textAreaInput("wejscie", "Sekwencja, FASTA lub numer accession", rows = 6,
                     width = "100%", placeholder = "np. NM_002046"),
+      actionLink("przyklad", "Wstaw przykład: ludzki gen GAPDH", class = "przyklad"),
       textInput("baza", "Sprawdź specyficzność w (opcjonalnie)", width = "100%",
                 placeholder = "accession po przecinku"),
       tags$details(
@@ -111,14 +115,23 @@ karta <- function(x, i) {
     div(class = "gora", tags$b(paste("Para", i)), span(paste("Produkt", x$produkt_pz, "pz"))),
     starter_ui("Forward", "", x$forward, x$tm_f, x$gc_f, paste("od pozycji", x$start_f)),
     starter_ui("Reverse", "rev", x$reverse, x$tm_r, x$gc_r, paste("do pozycji", x$koniec_r)),
-    spec)
+    spec,
+    tags$button("Kopiuj parę", class = "kopiuj", type = "button", onclick = "kopiuj(this)",
+                `data-seq` = paste0("F: ", x$forward, "\nR: ", x$reverse)))
 }
 
 server <- function(input, output, session) {
+  observeEvent(input$przyklad, updateTextAreaInput(session, "wejscie", value = "NM_002046"))
+
   wynik <- eventReactive(input$start, {
     withProgress(message = "Szukam starterów…", tryCatch({
       wej <- trimws(input$wejscie)
       if (!nzchar(wej)) stop("Wklej sekwencję albo wpisz numer accession.")
+      b <- trimws(input$baza)
+      # silnik umie czytać pliki, więc w aplikacji publicznej blokujemy ścieżki
+      if (file.exists(wej) || (nzchar(b) && (file.exists(b) ||
+          !grepl("^[A-Za-z0-9_.]+( *, *[A-Za-z0-9_.]+)*$", b))))
+        stop("Wpisz sekwencję lub numer accession, nie nazwę pliku.")
       pola <- c("tm_min", "tm_opt", "tm_max", "tm_roznica", "dl_min", "dl_opt", "dl_max",
                 "gc_min", "gc_max", "ile")
       p <- setNames(lapply(pola, function(id) input[[id]]), pola)
@@ -128,6 +141,8 @@ server <- function(input, output, session) {
                      wlasny_f = pusty_na_null(input$wlasny_f), wlasny_r = pusty_na_null(input$wlasny_r),
                      preferuj_3 = input$preferuj_3))
       szablon <- wczytaj_sekwencje(wej)
+      if (nchar(szablon) > 20000) stop("Sekwencja może mieć najwyżej 20 000 pz.")
+      if (p$ile < 1 || p$ile > 30) stop("Liczba par musi być od 1 do 30.")
       baza <- pusty_na_null(input$baza)
       uwaga <- "Brak par spełniających kryteria."
       w <- withCallingHandlers(
@@ -135,7 +150,12 @@ server <- function(input, output, session) {
         else do.call(zaprojektuj_specyficzne, c(list(szablon, baza), p)),
         message = function(m) { uwaga <<- conditionMessage(m); invokeRestart("muffleMessage") })
       list(w = w, n = nchar(szablon), uwaga = uwaga)
-    }, error = function(e) list(blad = conditionMessage(e))))
+    }, error = function(e) {
+      tekst <- conditionMessage(e)
+      if (grepl("cannot open", tekst))
+        tekst <- "Nie udało się pobrać danych z NCBI. Sprawdź numer accession i internet."
+      list(blad = tekst)
+    }))
   })
 
   output$wyniki <- renderUI({
