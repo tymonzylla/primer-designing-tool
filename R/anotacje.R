@@ -1,0 +1,173 @@
+# Adnotacje NCBI (v0.5): rekordy GenBank, granice eksonów, izoformy genu. Tylko base R.
+# Wymaga wcześniej wczytanego R/primer_design.R.
+
+NCBI_URL <- "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"
+RE_ACCESSION <- "^[A-Za-z]{1,2}_?[0-9]{5,}(\\.[0-9]+)?$"
+# Całe chromosomy i genomy to setki MB, a aplikacja przyjmuje najwyżej 20 000 pz
+RE_GENOMOWE <- "^(NC|NT|NW|NZ|NG|AC)_"
+
+# Jedyne miejsce w tym pliku, które łączy się z internetem (testy podmieniają tę funkcję).
+# NCBI pozwala na 3 zapytania na sekundę bez klucza API, stąd krótka przerwa.
+pobierz_tekst <- function(url) {
+  Sys.sleep(0.35)
+  readLines(url, warn = FALSE)
+}
+
+url_gb <- function(id)
+  paste0(NCBI_URL, "efetch.fcgi?db=nuccore&rettype=gb&retmode=text&tool=primer-designing-tool&id=",
+         paste(id, collapse = ","))
+
+url_izoformy <- function(geneid)
+  paste0(NCBI_URL, "elink.fcgi?dbfrom=gene&db=nuccore&linkname=gene_nuccore_refseqrna",
+         "&tool=primer-designing-tool&id=", geneid)
+
+# --- Parser GenBank ----------------------------------------------------------------
+
+# Lokalizacja cechy, np. "1..78", "join(1..78,200..310)", "complement(5..90)", "<1..>50".
+# Zwraca przedziały posortowane rosnąco (od, do) i nić; NULL dla odwołań do innych rekordów.
+parsuj_lokalizacje <- function(txt) {
+  txt <- gsub("\\s+", "", txt)
+  if (!nzchar(txt) || grepl(":", txt, fixed = TRUE)) return(NULL)
+  nic <- if (grepl("^complement\\(", txt)) "-" else "+"
+  kawalki <- strsplit(gsub("complement\\(|join\\(|order\\(|\\)|<|>", "", txt), ",")[[1]]
+  ab <- strsplit(kawalki, "\\.\\.|\\^")
+  od <- suppressWarnings(vapply(ab, function(v) as.integer(v[1]), 0L))
+  do <- suppressWarnings(vapply(ab, function(v) as.integer(v[length(v)]), 0L))
+  if (!length(od) || anyNA(od) || anyNA(do)) return(NULL)
+  o <- order(od)
+  list(od = od[o], do = do[o], nic = nic)
+}
+
+# Jeden rekord GenBank (wektor linii) -> lista z sekwencją, genem, eksonami i granicami eksonów
+parsuj_rekord_gb <- function(linie) {
+  linie <- sub("\r$", "", linie)
+  i_cechy <- which(startsWith(linie, "FEATURES"))[1]
+  i_orig <- which(startsWith(linie, "ORIGIN"))[1]
+  if (is.na(i_orig)) stop("Rekord GenBank nie zawiera sekwencji.")
+  seq <- czysc_sekwencje(linie[(i_orig + 1):length(linie)][!startsWith(linie[(i_orig + 1):length(linie)], "//")])
+
+  pole <- function(klucz) {
+    j <- which(startsWith(linie, klucz))[1]
+    if (is.na(j)) "" else trimws(sub(klucz, "", linie[j], fixed = TRUE))
+  }
+  j <- which(startsWith(linie, "DEFINITION"))[1]
+  opis <- ""
+  if (!is.na(j)) {
+    k <- j + 1L
+    while (k <= length(linie) && startsWith(linie[k], "            ")) k <- k + 1L
+    opis <- trimws(gsub("\\s+", " ", paste(sub("^DEFINITION", "", linie[j:(k - 1L)]), collapse = " ")))
+  }
+  nazwa <- sub("\\s.*", "", pole("VERSION"))
+  if (!nzchar(nazwa)) nazwa <- sub("\\s.*", "", pole("ACCESSION"))
+
+  # Cechy: nowa cecha zaczyna się 5 spacjami i nazwą typu, kontynuacje mają 21 spacji
+  cechy <- list()
+  if (!is.na(i_cechy) && i_cechy < i_orig - 1L) {
+    bl <- linie[(i_cechy + 1L):(i_orig - 1L)]
+    start <- which(grepl("^ {5}[^ ]", bl))
+    kon <- c(start[-1] - 1L, length(bl))
+    for (k in seq_along(start)) {
+      b <- bl[start[k]:kon[k]]
+      dalej <- trimws(b[-1])
+      qs <- grepl("^/", dalej)
+      i_q <- which(qs)
+      przed <- if (length(i_q)) seq_len(i_q[1] - 1L) else seq_along(dalej)
+      lok <- paste0(trimws(sub("^ {5}\\S+\\s*", "", b[1])), paste(dalej[przed], collapse = ""))
+      q <- list()
+      if (length(i_q)) {
+        gr <- cumsum(qs)                      # numer kwalifikatora, do którego należy linia (0 = jeszcze lokalizacja)
+        for (m in seq_along(i_q)) {
+          t <- paste(dalej[gr == m], collapse = " ")
+          klucz <- sub("^/([^=]+).*", "\\1", t)
+          wart <- if (grepl("=", t, fixed = TRUE)) sub("^/[^=]+=", "", t) else "TRUE"
+          q[[klucz]] <- c(q[[klucz]], gsub("^\"|\"$", "", wart))
+        }
+      }
+      cechy[[length(cechy) + 1L]] <- list(typ = sub("^ {5}(\\S+).*", "\\1", b[1]), lok = lok, q = q)
+    }
+  }
+  typy <- vapply(cechy, function(f) f$typ, "")
+  pierwsza <- function(typ, klucz) {
+    for (f in cechy[typy == typ]) if (!is.null(f$q[[klucz]])) return(f$q[[klucz]][1])
+    NA_character_
+  }
+  xref <- unlist(lapply(cechy[typy == "gene"], function(f) f$q[["db_xref"]]))
+  gid <- xref[grepl("^GeneID:", xref)]
+  geneid <- if (length(gid)) sub("^GeneID:", "", gid[1]) else NA_character_
+
+  exony <- data.frame(od = integer(0), do = integer(0))
+  for (f in cechy[typy == "exon"]) {
+    l <- parsuj_lokalizacje(f$lok)
+    if (!is.null(l)) exony <- rbind(exony, data.frame(od = l$od, do = l$do))
+  }
+  exony <- unique(exony[order(exony$od), , drop = FALSE]); rownames(exony) <- NULL
+
+  # Granica eksonów = ostatnia zasada eksonu, po której zaczyna się następny (w współrzędnych transkryptu)
+  zlacza <- integer(0)
+  if (nrow(exony) > 1) {
+    sasiad <- exony$od[-1] == exony$do[-nrow(exony)] + 1L
+    zlacza <- exony$do[-nrow(exony)][sasiad]
+    zlacza <- zlacza[zlacza >= 1L & zlacza < nchar(seq)]
+  }
+  cds <- NULL
+  for (f in cechy[typy == "CDS"]) {
+    l <- parsuj_lokalizacje(f$lok)
+    if (!is.null(l)) { cds <- c(od = min(l$od), do = max(l$do)); break }
+  }
+  gen <- pierwsza("gene", "gene"); if (is.na(gen)) gen <- pierwsza("CDS", "gene")
+  list(nazwa = nazwa, opis = opis, gene = gen, geneid = geneid, seq = seq,
+       exony = exony, zlacza = zlacza, cds = cds)
+}
+
+# Plik z wieloma rekordami (rozdzielonymi linią "//") -> lista rekordów; pomija odpowiedzi bez rekordu
+parsuj_gb <- function(linie) {
+  koniec <- which(startsWith(linie, "//"))
+  if (!length(koniec) || max(koniec) < length(linie)) koniec <- c(koniec, length(linie))
+  pocz <- c(1L, koniec[-length(koniec)] + 1L)
+  rek <- Map(function(a, b) linie[a:b], pocz, koniec)
+  rek <- Filter(function(r) any(startsWith(r, "LOCUS")), rek)
+  lapply(rek, parsuj_rekord_gb)
+}
+
+# --- Pobieranie z NCBI ---------------------------------------------------------------
+
+# Accession -> rekord GenBank z adnotacjami; sekwencja lub plik -> transkrypt bez adnotacji
+wczytaj_transkrypt <- function(wejscie) {
+  if (!file.exists(wejscie) && grepl(RE_ACCESSION, wejscie)) {
+    if (grepl(RE_GENOMOWE, toupper(wejscie)))
+      stop("Podaj accession transkryptu (np. NM_002046), a nie całego chromosomu lub genomu.")
+    rek <- parsuj_gb(pobierz_tekst(url_gb(toupper(wejscie))))
+    if (!length(rek)) stop("NCBI nie zwróciło rekordu dla ", wejscie, ". Sprawdź numer accession.")
+    return(rek[[1]])
+  }
+  list(nazwa = NA_character_, opis = "", gene = NA_character_, geneid = NA_character_,
+       seq = wczytaj_sekwencje(wejscie), exony = data.frame(od = integer(0), do = integer(0)),
+       zlacza = integer(0), cds = NULL)
+}
+
+# Wszystkie transkrypty RefSeq danego genu (po GeneID), najwyżej `maks` sztuk
+pobierz_izoformy <- function(geneid, maks = 25) {
+  xml <- paste(pobierz_tekst(url_izoformy(geneid)), collapse = "\n")
+  uid <- gsub("[^0-9]", "", regmatches(xml, gregexpr("<Link>\\s*<Id>[0-9]+</Id>", xml))[[1]])
+  if (!length(uid)) return(list())
+  parsuj_gb(pobierz_tekst(url_gb(head(unique(uid), maks))))
+}
+
+# Nazwany wektor sekwencji: matryca na początku, potem pozostałe izoformy bez powtórzeń
+sekwencje_izoform <- function(tr, inne) {
+  wszystkie <- c(list(tr), inne)
+  nazwy <- vapply(wszystkie, function(x) if (is.na(x$nazwa)) "matryca" else x$nazwa, "")
+  s <- setNames(vapply(wszystkie, function(x) x$seq, ""), nazwy)
+  s[!duplicated(nazwy)]
+}
+
+tabela_izoform <- function(tr, inne) {
+  wszystkie <- c(list(tr), inne)
+  wszystkie <- wszystkie[!duplicated(vapply(wszystkie, function(x) x$nazwa, ""))]
+  data.frame(
+    Transkrypt = vapply(wszystkie, function(x) x$nazwa, ""),
+    Opis = vapply(wszystkie, function(x) sub("^[A-Z][a-z]+ [a-z]+ ", "", x$opis), ""),
+    "Długość (pz)" = vapply(wszystkie, function(x) nchar(x$seq), 0L),
+    Eksony = vapply(wszystkie, function(x) if (nrow(x$exony)) nrow(x$exony) else NA_integer_, 0L),
+    check.names = FALSE, stringsAsFactors = FALSE)
+}

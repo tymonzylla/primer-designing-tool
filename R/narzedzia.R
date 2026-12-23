@@ -1,4 +1,4 @@
-# Narzędzia v0.4: ogony 5', enzymy restrykcyjne, widok sekwencji, wirtualny żel, analiza własnych starterów.
+# Narzędzia v0.4/v0.5: ogony 5', enzymy restrykcyjne, widok sekwencji, wirtualny żel, analiza własnych starterów.
 # Wymaga wcześniej wczytanego R/primer_design.R i R/specificity.R.
 
 # Popularne enzymy (wszystkie miejsca są palindromami, więc wystarczy szukać na jednej nici)
@@ -49,7 +49,9 @@ sekwencja_produktu <- function(szablon, wiersz) {
 
 # HTML widoku sekwencji: fragment matrycy z kontekstem, starter F, starter R i wybrane miejsca enzymów.
 # Kody klas: k0 kontekst, k1 produkt, k2 forward, k3 reverse, k4 miejsce enzymu.
-widok_sekwencji <- function(szablon, wiersz, enzymy = character(0), kontekst = 60, szer = 60) {
+# Granice eksonów (pozycja ostatniej zasady eksonu): pierwsza zasada następnego eksonu dostaje klasę "zl" (kreska z lewej).
+widok_sekwencji <- function(szablon, wiersz, enzymy = character(0), kontekst = 60, szer = 60,
+                            zlacza = integer(0)) {
   n <- nchar(szablon)
   od <- max(1L, wiersz$start_f - kontekst)
   do <- min(n, wiersz$koniec_r + kontekst)
@@ -61,6 +63,8 @@ widok_sekwencji <- function(szablon, wiersz, enzymy = character(0), kontekst = 6
   }
   kod[wiersz$start_f:(wiersz$start_f + nchar(wiersz$forward) - 1L)] <- 2L
   kod[(wiersz$koniec_r - nchar(wiersz$reverse) + 1L):wiersz$koniec_r] <- 3L
+  zl <- zlacza[zlacza >= 1 & zlacza < n]
+  kod[zl + 1L] <- kod[zl + 1L] + 10L           # +10 = znacznik granicy eksonów
 
   znaki <- strsplit(substr(szablon, od, do), "")[[1]]
   k <- kod[od:do]
@@ -70,7 +74,8 @@ widok_sekwencji <- function(szablon, wiersz, enzymy = character(0), kontekst = 6
     r <- rle(k[i])
     koniec <- cumsum(r$lengths); pocz <- koniec - r$lengths + 1L
     spany <- vapply(seq_along(r$values), function(m)
-      sprintf("<span class='k%d'>%s</span>", r$values[m], paste(znaki[i[pocz[m]:koniec[m]]], collapse = "")), "")
+      sprintf("<span class='k%d%s'>%s</span>", r$values[m] %% 10L, if (r$values[m] >= 10L) " zl" else "",
+              paste(znaki[i[pocz[m]:koniec[m]]], collapse = "")), "")
     sprintf("<div class='wiersz'><span class='nr'>%d</span>%s</div>", od + i[1] - 1L, paste(spany, collapse = ""))
   }, "")
   paste0("<div class='widok-seq'>", paste(wiersze, collapse = ""), "</div>")

@@ -4,6 +4,7 @@ source("app.R", local = TRUE)
 seq_testowa <- paste(readLines("data/przyklad.fasta")[-1], collapse = "")
 domyslne_wej <- list(zakladka = "projekt", wejscie = seq_testowa, zastosowanie = "pcr", baza = "",
   enz_f = "", klamra_f = "", enz_r = "", klamra_r = "", enz_pokaz = NULL,
+  exon_tryb = "brak", zlacza_reczne = "", izo_tryb = "brak",
   prod_min = 70, prod_max = 1000, tm_min = 57, tm_max = 63, tm_opt = 60, tm_roznica = 3,
   dl_min = 18, dl_max = 25, dl_opt = 20, ile = 5, gc_min = 40, gc_max = 60,
   zakres_f = "", zakres_r = "", wlasny_f = "", wlasny_r = "", preferuj_3 = FALSE,

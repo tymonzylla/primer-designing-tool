@@ -1,4 +1,4 @@
-# Aplikacja Shiny v0.4. Uruchom z folderu projektu: Rscript -e 'shiny::runApp(".", launch.browser=TRUE)'
+# Aplikacja Shiny v0.5. Uruchom z folderu projektu: Rscript -e 'shiny::runApp(".", launch.browser=TRUE)'
 # Serwery często mają język bez UTF-8, wtedy polskie znaki wyświetlają się jako <U+017A>. Wymuszamy UTF-8.
 # UWAGA: nie używaj polskich liter w NAZWACH argumentów (c("Zażółć" = 1)), bo przy takim języku się psują;
 # etykiety zapisuj jako wartości: setNames(c("a", "b"), c("Zażółć", "Gęślą")).
@@ -10,6 +10,7 @@ library(shiny)
 source("R/primer_design.R")
 source("R/specificity.R")
 source("R/narzedzia.R")
+source("R/anotacje.R")
 
 styl <- "
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap');
@@ -54,6 +55,7 @@ summary{display:list-item;cursor:pointer;margin:8px 0 14px;font-weight:600}
 .widok-seq{overflow-x:auto;background:#f7fafb;border:1px solid var(--linia);border-radius:6px;padding:10px;font-family:'IBM Plex Mono',monospace;font-size:14px;line-height:1.75}
 .wiersz{white-space:nowrap}
 .nr{display:inline-block;width:52px;margin-right:12px;text-align:right;color:var(--szary);user-select:none}
+.zl{border-left:3px solid var(--ogon)}
 .k1{background:#dde8ee}.k2{background:var(--f);color:#fff}.k3{background:var(--r);color:#fff}.k4{background:#f4cf5b}
 .legenda{font-size:12px;color:var(--szary);margin:8px 0 12px}
 .legenda i{display:inline-block;width:12px;height:12px;border-radius:2px;margin:0 4px 0 12px;vertical-align:-2px}
@@ -133,6 +135,19 @@ ui <- fluidPage(
           selectizeInput("enz_pokaz", "Zaznacz na sekwencji miejsca enzymów", multiple = TRUE,
                          choices = names(ENZYMY), width = "100%")),
         tags$details(
+          tags$summary("Eksony i izoformy"),
+          selectInput("exon_tryb", "Granice eksonów", width = "100%",
+                      choices = setNames(c("brak", "miedzy", "na_zlaczu"),
+                                         c("Bez ograniczeń", "Granica eksonów między starterami (omija gDNA)",
+                                           "Jeden ze starterów obejmuje granicę eksonów"))),
+          textInput("zlacza_reczne", "Granice eksonów ręcznie (opcjonalnie)", width = "100%",
+                    placeholder = "ostatnia zasada eksonu, np. 150, 310"),
+          selectInput("izo_tryb", "Izoformy genu (z NCBI)", width = "100%",
+                      choices = setNames(c("brak", "pokaz", "wszystkie"),
+                                         c("Nie uwzględniaj", "Pokaż, które izoformy daje para",
+                                           "Tylko pary dające produkt w każdej izoformie"))),
+          div(class = "opis", "Adnotacje eksonów i izoform pobieram z rekordu NCBI, więc działają po podaniu numeru accession (np. NM_002046).")),
+        tags$details(
           tags$summary("Parametry zaawansowane"),
           div(class = "dwa",
             liczba("prod_min", "Produkt min (pz)", 70), liczba("prod_max", "Produkt max (pz)", 1000),
@@ -188,6 +203,8 @@ normalizuj_wejscie <- function(x) {
   x <- trimws(x)
   if (!nzchar(x)) stop("Wklej sekwencję albo wpisz numer accession.")
   if (file.exists(x)) stop("Wpisz sekwencję lub numer accession, nie nazwę pliku.")
+  if (grepl(RE_ACCESSION, x) && grepl(RE_GENOMOWE, toupper(x)))
+    stop("Podaj accession transkryptu (np. NM_002046), a nie całego chromosomu lub genomu.")
   if (grepl("^[A-Za-z]{1,2}_?[0-9]{5,}(\\.[0-9]+)?$", x)) x <- toupper(x)
   x
 }
@@ -200,6 +217,14 @@ normalizuj_baze <- function(b) {
   b
 }
 
+zlacza_z_pola <- function(x) {
+  x <- trimws(x)
+  if (!nzchar(x)) return(integer(0))
+  if (!grepl("^[0-9]+([ ]*[,; ][ ]*[0-9]+)*$", x))
+    stop("Granice eksonów wpisz jako liczby oddzielone przecinkami, np. 150, 310.")
+  as.integer(strsplit(x, "[,; ]+")[[1]])
+}
+
 chip <- function(ok, tekst) span(class = paste("chip", if (ok) "ok" else "zle"), tekst)
 
 tabela_html <- function(d) {
@@ -210,13 +235,16 @@ tabela_html <- function(d) {
 }
 
 # Mapka: każda para w osobnym wierszu, w skali całej matrycy; kliknięcie wybiera parę
-mapka <- function(w, n) {
+mapka <- function(w, n, zl = integer(0)) {
   X <- function(poz) 20 + 930 * poz / n
   y <- 40 + 28 * (seq_len(nrow(w)) - 1)
   H <- max(y) + 20
   os <- pretty(c(0, n)); os <- os[os <= n]
   podz <- sprintf("<line x1='%.1f' x2='%.1f' y1='20' y2='%d' stroke='#d3dde3'/><text x='%.1f' y='14' font-size='11' text-anchor='middle' fill='#5d6f7e'>%d</text>",
                   X(os), X(os), H, X(os), as.integer(os))
+  zlacza_svg <- if (length(zl)) sprintf(paste0("<line x1='%.1f' x2='%.1f' y1='20' y2='%d' stroke='#c0630a' ",
+    "stroke-dasharray='3 3' opacity='.8'><title>Granica eksonów po pozycji %d</title></line>"),
+    X(zl + 0.5), X(zl + 0.5), as.integer(H), as.integer(zl)) else character(0)
   a <- X(w$start_f); b <- X(w$koniec_r)
   lf <- pmax(930 * nchar(w$forward) / n, 9); lr <- pmax(930 * nchar(w$reverse) / n, 9)
   wiersze <- sprintf(paste0(
@@ -230,7 +258,8 @@ mapka <- function(w, n) {
     seq_along(y), seq_along(y), as.integer(w$produkt_calk), y - 11, y, y, a, b, y, y,
     a, y - 8, lf, lf + 6, b, y + 8, lr, lr + 6, y + 4, seq_along(y))
   HTML(paste0("<svg viewBox='0 0 980 ", H, "' role='img' aria-label='Położenie par starterów na matrycy'>",
-              paste(podz, collapse = ""), paste(wiersze, collapse = ""), "</svg>"))
+              paste(podz, collapse = ""), paste(zlacza_svg, collapse = ""),
+              paste(wiersze, collapse = ""), "</svg>"))
 }
 
 # Starter z kolorowym ogonem 5' i przyciskiem kopiowania pełnej sekwencji
@@ -243,7 +272,33 @@ starter_ui <- function(nazwa, klasa, ogon, seq, tm, tm_pelny, gc, poz) {
     div(class = "opis", sprintf("%s, GC %.1f%%, %d nt, %s", tm_txt, gc, nchar(seq), poz)))
 }
 
-karta <- function(x, i) {
+# Gdzie względem granic eksonów leży para (zl = pozycje ostatnich zasad eksonów)
+opis_zlacz <- function(x, zl) {
+  if (!length(zl)) return(NULL)
+  koniec_f <- x$start_f + nchar(x$forward) - 1L
+  start_r <- x$koniec_r - nchar(x$reverse) + 1L
+  miedzy <- sum(zl >= koniec_f & zl <= start_r - 1L)
+  w_f <- any(zl >= x$start_f & zl <= koniec_f - 1L)
+  w_r <- any(zl >= start_r & zl <= x$koniec_r - 1L)
+  if (!miedzy && !w_f && !w_r)
+    return(div(class = "uwaga zle", "Produkt nie obejmuje granicy eksonów, więc ta para amplifikuje też gDNA."))
+  tekst <- c(if (miedzy) sprintf("granice eksonów między starterami: %d", miedzy),
+             if (w_f) "starter F obejmuje granicę eksonów", if (w_r) "starter R obejmuje granicę eksonów")
+  div(class = "uwaga ok", paste0(toupper(substring(tekst[1], 1, 1)), substring(paste(tekst, collapse = "; "), 2)))
+}
+
+opis_izo <- function(x, pelny = FALSE) {
+  if (is.null(x$izo_ile)) return(NULL)
+  wszystkie <- x$izo_ile == x$izo_razem
+  glowny <- div(class = paste("uwaga", if (wszystkie) "ok" else "zle"),
+                sprintf("Izoformy: produkt w %d z %d", x$izo_ile, x$izo_razem))
+  if (!pelny) return(glowny)
+  kawalki <- strsplit(x$izo_opis, "; ", fixed = TRUE)[[1]]
+  d <- data.frame(Transkrypt = sub(": .*$", "", kawalki), Produkt = sub("^.*?: ", "", kawalki))
+  tagList(glowny, tabela_html(d))
+}
+
+karta <- function(x, i, zl = integer(0)) {
   spec <- if (is.null(x$uboczne)) span(class = "opis", "Specyficzność niesprawdzona")
     else if (x$uboczne == 0) span(class = "ok", "Brak produktów ubocznych w bazie")
     else span(class = "zle", paste0("Produkty uboczne: ", x$uboczne, ". ", x$gdzie))
@@ -254,6 +309,7 @@ karta <- function(x, i) {
     starter_ui("Forward", "", x$ogon_f, x$forward, x$tm_f, x$tm_f_pelny, x$gc_f, paste("od pozycji", x$start_f)),
     starter_ui("Reverse", "rev", x$ogon_r, x$reverse, x$tm_r, x$tm_r_pelny, x$gc_r, paste("do pozycji", x$koniec_r)),
     div(class = "opis", sprintf("Ta ≈ %.1f °C", x$ta)),
+    opis_zlacz(x, zl), opis_izo(x),
     spec,
     div(class = "przyciski",
       tags$button("Pokaż na sekwencji", class = "kopiuj", type = "button", onclick = sprintf("wybierz(%d)", i)),
@@ -262,7 +318,7 @@ karta <- function(x, i) {
 }
 
 # Sortowalna tabela porównawcza wszystkich par; kliknięcie nagłówka sortuje, kliknięcie wiersza wybiera parę
-tabela_porownawcza <- function(w) {
+tabela_porownawcza <- function(w, zl = integer(0)) {
   kol <- list(
     list("Para", function(x, i) i), list("Produkt (pz)", function(x, i) x$produkt_calk),
     list("Forward", function(x, i) x$forward_pelny), list("Reverse", function(x, i) x$reverse_pelny),
@@ -270,6 +326,9 @@ tabela_porownawcza <- function(w) {
     list("ΔTm", function(x, i) round(abs(x$tm_f - x$tm_r), 1)),
     list("GC F (%)", function(x, i) x$gc_f), list("GC R (%)", function(x, i) x$gc_r),
     list("Ta", function(x, i) x$ta))
+  if (length(zl)) kol <- c(kol, list(list("Granice eksonów",
+    function(x, i) sum(zl >= x$start_f & zl < x$koniec_r))))
+  if (!is.null(w$izo_ile)) kol <- c(kol, list(list("Izoformy", function(x, i) sprintf("%d/%d", x$izo_ile, x$izo_razem))))
   if (!is.null(w$uboczne)) kol <- c(kol, list(list("Uboczne", function(x, i) x$uboczne)))
   naglowek <- tags$tr(lapply(kol, function(k) tags$th(k[[1]], onclick = "sortuj(this)")))
   wiersze <- lapply(seq_len(nrow(w)), function(i) {
@@ -283,7 +342,8 @@ tabela_porownawcza <- function(w) {
 
 legenda <- HTML(paste0("<div class='legenda'><i style='background:#0b7a75'></i>forward",
   "<i style='background:#b5367a'></i>reverse (zaznaczony na nici +)",
-  "<i style='background:#dde8ee'></i>produkt<i style='background:#f4cf5b'></i>miejsce enzymu</div>"))
+  "<i style='background:#dde8ee'></i>produkt<i style='background:#f4cf5b'></i>miejsce enzymu",
+  "<i style='background:#fff;border-left:3px solid #c0630a;border-radius:0'></i>granica eksonów</div>"))
 
 # --- serwer ----------------------------------------------------------------------
 
@@ -319,10 +379,31 @@ server <- function(input, output, session) {
                                 preferuj_3 = input$preferuj_3))
       ogon_f <- zbuduj_ogon(input$enz_f, input$klamra_f)
       ogon_r <- zbuduj_ogon(input$enz_r, input$klamra_r)
-      szablon <- wczytaj_sekwencje(wej)
+      tr <- wczytaj_transkrypt(wej)
+      szablon <- tr$seq
       if (nchar(szablon) > 20000) stop("Sekwencja może mieć najwyżej 20 000 pz.")
       if (p$ile < 1 || p$ile > 30) stop("Liczba par musi być od 1 do 30.")
       baza <- normalizuj_baze(input$baza)
+
+      # Granice eksonów: z adnotacji rekordu NCBI plus wpisane ręcznie
+      reczne <- zlacza_z_pola(input$zlacza_reczne)
+      if (any(reczne < 1 | reczne >= nchar(szablon)))
+        stop("Granica eksonów musi leżeć w zakresie 1 do ", nchar(szablon) - 1, ".")
+      zl <- sort(unique(c(tr$zlacza, reczne)))
+      if (input$exon_tryb != "brak" && !length(zl))
+        stop("Ten rekord nie ma adnotacji eksonów. Wpisz granice eksonów ręcznie albo wyłącz to ograniczenie.")
+
+      # Izoformy genu z NCBI
+      inne <- list(); izo <- NULL
+      if (input$izo_tryb != "brak") {
+        if (is.na(tr$geneid)) stop("Izoformy pobieram dla numeru accession z adnotacją genu (np. NM_002046).")
+        inne <- tryCatch(pobierz_izoformy(tr$geneid), error = function(e)
+          stop("Nie udało się pobrać izoform z NCBI. Spróbuj ponownie za chwilę.", call. = FALSE))
+        izo <- sekwencje_izoform(tr, inne)
+        if (length(izo) < 2) stop("NCBI nie zwróciło innych izoform tego genu.")
+      }
+      p <- c(p, list(zlacza = zl, exon_tryb = input$exon_tryb, izoformy = izo,
+                     izo_tryb = if (!is.null(izo) && input$izo_tryb == "wszystkie") "wszystkie" else "brak"))
       uwaga <- "Brak par spełniających kryteria."
       w <- withCallingHandlers(
         if (is.null(baza)) do.call(zaprojektuj_startery, c(list(szablon), p))
@@ -330,7 +411,8 @@ server <- function(input, output, session) {
         message = function(m) { uwaga <<- conditionMessage(m); invokeRestart("muffleMessage") })
       if (nrow(w)) w <- dodaj_ogony(w, ogon_f, ogon_r, p)
       enz <- unique(c(input$enz_f, input$enz_r)); enz <- enz[nzchar(enz)]
-      list(w = w, szablon = szablon, n = nchar(szablon), uwaga = uwaga, enz = enz)
+      list(w = w, szablon = szablon, n = nchar(szablon), uwaga = uwaga, enz = enz, zl = zl,
+           izo = if (!is.null(izo)) tabela_izoform(tr, inne))
     }, error = function(e) {
       tekst <- conditionMessage(e)
       if (grepl("cannot open", tekst))
@@ -345,15 +427,19 @@ server <- function(input, output, session) {
       "Podaj sekwencję i kliknij „Zaprojektuj startery”. Tu pojawi się mapka, szczegóły wybranej pary i lista par."))
     r <- wynik()
     if (!is.null(r$blad)) return(div(class = "panel zle", r$blad))
-    if (!nrow(r$w)) return(div(class = "panel", r$uwaga, " Poszerz zakres Tm, GC lub długości produktu."))
+    if (!nrow(r$w)) return(div(class = "panel", r$uwaga,
+      " Poszerz zakres Tm, GC lub długości produktu albo złagodź ograniczenia eksonów i izoform."))
     tagList(
       div(class = "mapa",
-        div(class = "opis", paste("Matryca:", r$n, "pz. Kliknij wiersz, aby zobaczyć szczegóły pary.")),
-        mapka(r$w, r$n)),
+        div(class = "opis", paste("Matryca:", r$n, "pz. Kliknij wiersz, aby zobaczyć szczegóły pary.",
+                                  if (length(r$zl)) "Pomarańczowe linie to granice eksonów.")),
+        mapka(r$w, r$n, r$zl)),
+      if (!is.null(r$izo)) div(class = "mapa",
+        tags$b(sprintf("Izoformy genu (%d)", nrow(r$izo))), tabela_html(r$izo)),
       downloadButton("csv", "Pobierz wszystkie pary (CSV)"),
-      tabela_porownawcza(r$w),
+      tabela_porownawcza(r$w, r$zl),
       uiOutput("szczegoly"),
-      div(class = "karty", lapply(seq_len(nrow(r$w)), function(i) karta(r$w[i, ], i))))
+      div(class = "karty", lapply(seq_len(nrow(r$w)), function(i) karta(r$w[i, ], i, r$zl))))
   })
 
   output$szczegoly <- renderUI({
@@ -377,13 +463,14 @@ server <- function(input, output, session) {
           starter_ui("Reverse", "rev", x$ogon_r, x$reverse, x$tm_r, x$tm_r_pelny, x$gc_r, paste("do pozycji", x$koniec_r)),
           div(class = "opis", sprintf("Orientacyjna temperatura przyłączania Ta ≈ %.1f °C (niższe Tm − 5 °C)", x$ta)),
           ostrz,
+          opis_zlacz(x, r$zl), opis_izo(x, pelny = TRUE),
           div(class = "uwaga",
               tags$b("Tną raz w produkcie: "), paste(c(names(ciecia)[ciecia == 1], if (!any(ciecia == 1)) "żaden"), collapse = ", ")),
           div(class = "uwaga",
               tags$b("Nie tną: "), paste(c(names(ciecia)[ciecia == 0], if (!any(ciecia == 0)) "żaden"), collapse = ", "))),
         div(class = "zel", HTML(zel_svg(x$produkt_calk)),
             div(class = "opis", "Wirtualny żel: drabina i prążek produktu"))),
-      HTML(widok_sekwencji(r$szablon, x, enzymy = pokaz)), legenda,
+      HTML(widok_sekwencji(r$szablon, x, enzymy = pokaz, zlacza = r$zl)), legenda,
       div(class = "przyciski",
         tags$button("Kopiuj sekwencję produktu", class = "kopiuj", type = "button", onclick = "kopiuj(this)",
                     `data-seq` = sekwencja_produktu(r$szablon, x)),

@@ -88,7 +88,11 @@ domyslne <- function() list(
   zakres_f = NULL, zakres_r = NULL,      # c(od, do) na nici plus
   wlasny_f = NULL, wlasny_r = NULL,      # własne startery 5'->3'
   preferuj_3 = FALSE,
-  na = 50, mg = 1.5, dntp = 0.6, oligo = 50   # warunki reakcji: mM, mM, mM, nM
+  na = 50, mg = 1.5, dntp = 0.6, oligo = 50,  # warunki reakcji: mM, mM, mM, nM
+  # v0.5: granice eksonów = pozycje ostatniej zasady każdego eksonu (oprócz ostatniego)
+  zlacza = NULL, exon_tryb = "brak",           # "brak", "miedzy" (granica między starterami), "na_zlaczu" (starter obejmuje granicę)
+  zl_min5 = 7, zl_min3 = 4,                    # ile zasad startera po stronie 5' i 3' granicy (jak w Primer-BLAST)
+  izoformy = NULL, izo_tryb = "brak"           # nazwany wektor sekwencji izoform; "wszystkie" = para musi dawać produkt w każdej
 )
 
 ocen_startery <- function(seqs, start, koniec, p) {
@@ -146,24 +150,104 @@ starter_ok <- function(s) {
   !ma_hairpin(s) && max_komplementarnosc(s, s) < 8 && max_komplementarnosc(s, s, TRUE) < 4
 }
 
+# --- v0.5: granice eksonów i izoformy ---------------------------------------------
+
+# Czy w przedziale [od, do] leży jakaś granica eksonów? (Z posortowane; od i do to wektory tej samej długości)
+# Granica z oznacza miejsce między zasadą z a z+1.
+zlacze_w <- function(Z, od, do) {
+  if (!length(Z)) return(rep(FALSE, length(od)))
+  k <- Z[findInterval(od - 1L, Z) + 1L]       # najmniejsza granica >= od (NA, gdy takiej nie ma)
+  !is.na(k) & k <= do
+}
+
+# Rozmiar produktu pary w każdej izoformie (dokładne dopasowanie obu starterów, R musi leżeć za F).
+# NA oznacza brak produktu w tej izoformie.
+produkty_w_izoformach <- function(forward, reverse, izoformy, max_produkt = 5000) {
+  cel_r <- revcomp(reverse)
+  wynik <- vapply(izoformy, function(s) {
+    a <- as.integer(gregexpr(forward, s, fixed = TRUE)[[1]])
+    b <- as.integer(gregexpr(cel_r, s, fixed = TRUE)[[1]])
+    if (a[1] == -1L || b[1] == -1L) return(NA_integer_)
+    dl <- outer(a, b, function(x, y) y + nchar(reverse) - x)
+    ok <- outer(a, b, function(x, y) y >= x + nchar(forward)) & dl <= max_produkt
+    if (any(ok)) as.integer(min(dl[ok])) else NA_integer_
+  }, 0L, USE.NAMES = FALSE)
+  setNames(wynik, names(izoformy))
+}
+
+# Dokleja do tabeli par: w ilu izoformach para daje produkt oraz rozmiary produktów
+dodaj_izoformy <- function(w, izoformy) {
+  pr <- lapply(seq_len(nrow(w)), function(i) produkty_w_izoformach(w$forward[i], w$reverse[i], izoformy))
+  w$izo_razem <- length(izoformy)
+  w$izo_ile <- vapply(pr, function(v) sum(!is.na(v)), 0L)
+  w$izo_opis <- vapply(pr, function(v)
+    paste(sprintf("%s: %s", names(v), ifelse(is.na(v), "brak produktu", paste0(v, " pz"))), collapse = "; "), "")
+  w
+}
+
+przygotuj_izoformy <- function(izoformy) {
+  if (is.null(izoformy)) return(NULL)
+  if (is.null(names(izoformy))) names(izoformy) <- paste0("izoforma", seq_along(izoformy))
+  setNames(vapply(izoformy, czysc_sekwencje, "", USE.NAMES = FALSE), names(izoformy))
+}
+
 zaprojektuj_startery <- function(wejscie, ...) {
   p <- modifyList(domyslne(), list(...), keep.null = TRUE)
   zle <- setdiff(names(p), names(domyslne()))
   if (length(zle)) stop("Nieznany parametr: ", paste(zle, collapse = ", "))
   szablon <- wczytaj_sekwencje(wejscie)
 
+  if (!p$exon_tryb %in% c("brak", "miedzy", "na_zlaczu")) stop("Nieznany tryb eksonów: ", p$exon_tryb)
+  if (!p$izo_tryb %in% c("brak", "wszystkie")) stop("Nieznany tryb izoform: ", p$izo_tryb)
+  Z <- sort(unique(as.integer(p$zlacza)))
+  if (any(Z < 1L | Z >= nchar(szablon))) stop("Granica eksonów musi leżeć w zakresie 1 do ", nchar(szablon) - 1, ".")
+  if (p$exon_tryb != "brak" && !length(Z))
+    stop("Ograniczenie eksonów wymaga granic eksonów (z adnotacji NCBI albo wpisanych ręcznie).")
+  izo <- przygotuj_izoformy(p$izoformy)
+  tryb_izo <- p$izo_tryb == "wszystkie"
+  if (tryb_izo && length(izo) < 1) stop("Tryb izoform wymaga sekwencji izoform.")
+
   f <- kandydaci(szablon, "F", p)
   r <- kandydaci(szablon, "R", p)
   if (!nrow(f) || !nrow(r)) { message("Brak starterów spełniających kryteria."); return(data.frame()) }
 
+  # Tryb "wszystkie izoformy": starter musi występować (dokładnie) w każdej izoformie.
+  # Wynik sprawdzenia pamiętamy dla każdej sekwencji, bo te same startery wracają w wielu parach.
+  cache_izo <- new.env()
+  w_izo <- function(s, strona) {
+    klucz <- paste0(strona, s)
+    if (is.null(cache_izo[[klucz]])) {
+      cel <- if (strona == "F") s else revcomp(s)
+      cache_izo[[klucz]] <- all(vapply(izo, function(z) grepl(cel, z, fixed = TRUE), TRUE, USE.NAMES = FALSE))
+    }
+    cache_izo[[klucz]]
+  }
+  if (tryb_izo) {
+    f <- f[vapply(f$seq, w_izo, TRUE, "F", USE.NAMES = FALSE), ]
+    r <- r[vapply(r$seq, w_izo, TRUE, "R", USE.NAMES = FALSE), ]
+    if (!nrow(f) || !nrow(r)) {
+      message("Żaden starter nie leży w fragmencie wspólnym dla wszystkich izoform.")
+      return(data.frame())
+    }
+  }
+
   # Wszystkie pary o poprawnej długości produktu i zbliżonych Tm
   r <- r[order(r$koniec), ]
+  # Starter "na złączu": granica leży wewnątrz startera, z >= zl_min5 zasadami po stronie 5' i >= zl_min3 po stronie 3'
+  f$zl <- zlacze_w(Z, f$start + p$zl_min5 - 1L, f$koniec - p$zl_min3)
+  r$zl <- zlacze_w(Z, r$start + p$zl_min3 - 1L, r$koniec - p$zl_min5)
+  spelnia_eksony <- function(i, j) switch(p$exon_tryb,
+    miedzy = zlacze_w(Z, rep(f$koniec[i], length(j)), r$start[j] - 1L),
+    na_zlaczu = f$zl[i] | r$zl[j],
+    rep(TRUE, length(j)))
   pary <- lapply(seq_len(nrow(f)), function(i) {
     a <- findInterval(f$start[i] + p$produkt[1] - 2, r$koniec) + 1
     b <- findInterval(f$start[i] + p$produkt[2] - 1, r$koniec)
     if (a > b) return(NULL)
     j <- a:b
     j <- j[r$start[j] > f$koniec[i] & abs(r$tm[j] - f$tm[i]) <= p$tm_roznica]
+    if (!length(j)) return(NULL)
+    j <- j[spelnia_eksony(i, j)]
     if (!length(j)) return(NULL)
     wynik <- f$kara[i] + r$kara[j] + abs(r$tm[j] - f$tm[i])
     if (p$preferuj_3) wynik <- wynik + 5 * (nchar(szablon) - r$koniec[j]) / nchar(szablon)
@@ -186,6 +270,7 @@ zaprojektuj_startery <- function(wejscie, ...) {
     x <- f[pary[w, "i"], ]; y <- r[pary[w, "j"], ]
     if (any(abs(fs - x$start) < 10 & abs(rs - y$koniec) < 10)) next
     if (!dobry(x$seq, p$wlasny_f) || !dobry(y$seq, p$wlasny_r)) next
+    if (tryb_izo && anyNA(produkty_w_izoformach(x$seq, y$seq, izo))) next   # musi dać produkt w każdej izoformie
     if (max_komplementarnosc(x$seq, y$seq, TRUE) >= 4 || max_komplementarnosc(x$seq, y$seq) >= 8) next
     fs <- c(fs, x$start); rs <- c(rs, y$koniec)
     wybrane[[length(wybrane) + 1]] <- data.frame(
@@ -197,6 +282,12 @@ zaprojektuj_startery <- function(wejscie, ...) {
       kara = round(unname(pary[w, "wynik"]), 2))
     if (length(wybrane) >= p$ile) break
   }
-  if (!length(wybrane)) { message("Wszystkie pary odpadły na dimerach/spinkach."); return(data.frame()) }
-  do.call(rbind, wybrane)
+  if (!length(wybrane)) {
+    message(if (tryb_izo) "Żadna para nie spełnia warunków (izoformy, dimery lub spinki)."
+            else "Wszystkie pary odpadły na dimerach/spinkach.")
+    return(data.frame())
+  }
+  w <- do.call(rbind, wybrane)
+  if (!is.null(izo)) w <- dodaj_izoformy(w, izo)
+  w
 }

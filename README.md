@@ -2,7 +2,7 @@
 
 Projektowanie starterów PCR w R (base R + Shiny do aplikacji).
 
-## Aplikacja (v0.4)
+## Aplikacja (v0.5)
     Rscript -e 'shiny::runApp(".", launch.browser=TRUE)'
 
 - projektowanie par starterów z sekwencji, FASTA lub numeru accession (NCBI),
@@ -10,7 +10,9 @@ Projektowanie starterów PCR w R (base R + Shiny do aplikacji).
 - ogony 5′ z miejscami enzymów restrykcyjnych (klonowanie), kontrola cięć w produkcie,
 - warunki reakcji (Na⁺, Mg²⁺, dNTP, stężenie startera) i orientacyjne Ta,
 - wirtualny żel, kopiowanie sekwencji, eksport listy do zamówienia (CSV),
-- zakładka „Sprawdź własne": Tm, GC, spinki, dimery i miejsca przyłączenia w matrycy.
+- zakładka „Sprawdź własne": Tm, GC, spinki, dimery i miejsca przyłączenia w matrycy,
+- eksony (v0.5): granice eksonów z adnotacji rekordu NCBI (albo wpisane ręcznie), tryby „granica eksonów między starterami" (omija gDNA) i „starter obejmuje granicę eksonów" (min. 7 zasad po stronie 5′ i 4 po stronie 3′), zaznaczenie granic na mapce i w widoku sekwencji,
+- izoformy (v0.5): pobranie wszystkich transkryptów RefSeq genu z NCBI, informacja, w ilu izoformach para daje produkt (i jakiej długości), oraz tryb „tylko pary dające produkt w każdej izoformie".
 
 ## Skrypt
     Rscript run.R                  # przykładowa (losowa) sekwencja
@@ -22,9 +24,12 @@ Projektowanie starterów PCR w R (base R + Shiny do aplikacji).
     Rscript tests/test.R
     Rscript tests/test_v04.R
     Rscript tests/test_app.R
+    Rscript tests/test_v05.R             # eksony i izoformy, bez internetu (makieta NCBI)
+    Rscript tests/test_ncbi_na_zywo.R    # sprawdza prawdziwy NCBI, wymaga internetu
 
 ## Ograniczenia
 - Specyficzność sprawdzana tylko w podanej bazie (to nie BLAST na całym genomie).
-- Brak opcji ekson/intron i izoform (planowane w v0.5).
+- Eksony i izoformy działają po podaniu numeru accession transkryptu (np. NM_002046); dla surowej sekwencji granice eksonów można wpisać ręcznie.
+- Starter jest uznany za obecny w izoformie, gdy pasuje do niej dokładnie (bez niedopasowań).
 - Dimery i spinki oceniane uproszczoną metodą (ciągi komplementarnych zasad), nie termodynamicznie, i tylko dla części startera przyłączającej się do matrycy (bez ogona).
 - Wyniki przed zamówieniem starterów warto zweryfikować w Primer-BLAST.
