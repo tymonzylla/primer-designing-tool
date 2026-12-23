@@ -16,6 +16,7 @@ testServer(server, {
   ustaw(session, start = 1, sprawdz = 0)
   r <- wynik(); stopifnot(is.null(r$blad), nrow(r$w) == 5, all(r$w$produkt_calk == r$w$produkt_pz))
   h <- html(output$wyniki); stopifnot(grepl("Para 5", h), grepl("wybierz\\(3\\)", h))
+  stopifnot(grepl("class=\"por\"", h), grepl("sortuj\\(this\\)", h), grepl("data-para=\"5\"", h), grepl("Produkt \\(pz\\)", h))
   stopifnot(grepl("Wybrana para: 1", html(output$szczegoly)), grepl("svg", html(output$szczegoly)))
   # wybór pary
   session$setInputs(wybor = 3L); stopifnot(sel() == 3L)

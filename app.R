@@ -1,4 +1,11 @@
 # Aplikacja Shiny v0.4. Uruchom z folderu projektu: Rscript -e 'shiny::runApp(".", launch.browser=TRUE)'
+# Serwery często mają język bez UTF-8, wtedy polskie znaki wyświetlają się jako <U+017A>. Wymuszamy UTF-8.
+# UWAGA: nie używaj polskich liter w NAZWACH argumentów (c("Zażółć" = 1)), bo przy takim języku się psują;
+# etykiety zapisuj jako wartości: setNames(c("a", "b"), c("Zażółć", "Gęślą")).
+if (!isTRUE(l10n_info()[["UTF-8"]])) {
+  for (loc in c("C.UTF-8", "en_US.UTF-8", "pl_PL.UTF-8"))
+    if (nzchar(suppressWarnings(Sys.setlocale("LC_ALL", loc)))) break
+}
 library(shiny)
 source("R/primer_design.R")
 source("R/specificity.R")
@@ -57,6 +64,15 @@ summary{display:list-item;cursor:pointer;margin:8px 0 14px;font-weight:600}
 .tab{border-collapse:collapse;font-size:13px;margin:8px 0}
 .tab th,.tab td{border-bottom:1px solid var(--linia);padding:4px 12px 4px 0;text-align:left}
 .sprawdz-karta{margin-bottom:14px}
+.por-wrap{overflow-x:auto;margin-top:14px}
+.por{border-collapse:collapse;width:100%;font-size:13px;background:var(--biel);border:1px solid var(--linia);border-radius:8px}
+.por th,.por td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--linia);white-space:nowrap}
+.por th{cursor:pointer;user-select:none;color:var(--szary);font-weight:600}
+.por th:hover{color:var(--tusz)}
+.por tbody tr{cursor:pointer}.por tbody tr:hover{background:#f3f7f9}
+.por tbody tr.wybrana{background:#e6eef2;font-weight:600}
+.por .seq{font-size:12px}
+.ograniczenia{margin-top:18px;font-size:12px;color:var(--szary);line-height:1.5}
 .uwaga{margin:6px 0;font-size:14px}
 "
 
@@ -64,10 +80,21 @@ skrypt <- "
 function kopiuj(b){navigator.clipboard.writeText(b.dataset.seq).then(function(){
   var t=b.dataset.etykieta||b.textContent;b.dataset.etykieta=t;b.textContent='Skopiowano';
   setTimeout(function(){b.textContent=t},1500)})}
+function sortuj(th){
+  var t=th.closest('table'), i=th.cellIndex, asc=th.dataset.asc!=='1';
+  th.dataset.asc=asc?'1':'0';
+  var rows=Array.from(t.tBodies[0].rows);
+  rows.sort(function(a,b){
+    var x=a.cells[i].dataset.v, y=b.cells[i].dataset.v, nx=parseFloat(x), ny=parseFloat(y);
+    var c=(!isNaN(nx)&&!isNaN(ny))?nx-ny:x.localeCompare(y);
+    return asc?c:-c;});
+  rows.forEach(function(r){t.tBodies[0].appendChild(r)});
+}
 function wybierz(i){
   Shiny.setInputValue('wybor', i, {priority:'event'});
   document.querySelectorAll('.karta.para').forEach(function(e){e.classList.remove('wybrana')});
   var c=document.getElementById('para'+i); if(c) c.classList.add('wybrana');
+  document.querySelectorAll('.por tbody tr').forEach(function(e){e.classList.toggle('wybrana', e.dataset.para==i)});
   var s=document.getElementById('szczegoly');
   if(s) setTimeout(function(){s.scrollIntoView({behavior:'smooth',block:'start'})},150);
 }
@@ -85,16 +112,16 @@ ui <- fluidPage(
     div(class = "panel",
       h1("Projektant starterów"),
       radioButtons("zakladka", NULL, inline = TRUE,
-                   choices = c("Projektuj" = "projekt", "Sprawdź własne" = "sprawdz")),
+                   choices = setNames(c("projekt", "sprawdz"), c("Projektuj", "Sprawdź własne"))),
 
       conditionalPanel("input.zakladka == 'projekt'",
         textAreaInput("wejscie", "Sekwencja, FASTA lub numer accession", rows = 6,
                       width = "100%", placeholder = "np. NM_002046"),
         actionLink("przyklad", "Wstaw przykład: ludzki gen GAPDH", class = "przyklad"),
         selectInput("zastosowanie", "Zastosowanie", width = "100%",
-                    choices = c("PCR standardowy (70–1000 pz)" = "pcr",
-                                "qPCR, krótki produkt (70–200 pz)" = "qpcr",
-                                "Klonowanie, dłuższy produkt (100–3000 pz)" = "klon")),
+                    choices = setNames(c("pcr", "qpcr", "klon"),
+                                       c("PCR standardowy (70–1000 pz)", "qPCR, krótki produkt (70–200 pz)",
+                                         "Klonowanie, dłuższy produkt (100–3000 pz)"))),
         textInput("baza", "Sprawdź specyficzność w (opcjonalnie)", width = "100%",
                   placeholder = "accession po przecinku"),
         tags$details(
@@ -138,7 +165,12 @@ ui <- fluidPage(
 
     div(
       conditionalPanel("input.zakladka == 'projekt'", uiOutput("wyniki")),
-      conditionalPanel("input.zakladka == 'sprawdz'", uiOutput("sprawdzenie"))))
+      conditionalPanel("input.zakladka == 'sprawdz'", uiOutput("sprawdzenie")),
+      div(class = "ograniczenia",
+        tags$b("Ograniczenia. "),
+        "Specyficzność jest sprawdzana tylko w podanej bazie sekwencji, to nie BLAST na całym genomie. ",
+        "Dimery i spinki są oceniane uproszczoną metodą, nie termodynamicznie, i tylko dla części startera ",
+        "przyłączającej się do matrycy (bez ogona 5′). Przed zamówieniem starterów zweryfikuj je w Primer-BLAST.")))
 )
 
 # --- pomocnicze ------------------------------------------------------------------
@@ -229,6 +261,26 @@ karta <- function(x, i) {
                   `data-seq` = paste0("F: ", x$forward_pelny, "\nR: ", x$reverse_pelny))))
 }
 
+# Sortowalna tabela porównawcza wszystkich par; kliknięcie nagłówka sortuje, kliknięcie wiersza wybiera parę
+tabela_porownawcza <- function(w) {
+  kol <- list(
+    list("Para", function(x, i) i), list("Produkt (pz)", function(x, i) x$produkt_calk),
+    list("Forward", function(x, i) x$forward_pelny), list("Reverse", function(x, i) x$reverse_pelny),
+    list("Tm F", function(x, i) x$tm_f), list("Tm R", function(x, i) x$tm_r),
+    list("ΔTm", function(x, i) round(abs(x$tm_f - x$tm_r), 1)),
+    list("GC F (%)", function(x, i) x$gc_f), list("GC R (%)", function(x, i) x$gc_r),
+    list("Ta", function(x, i) x$ta))
+  if (!is.null(w$uboczne)) kol <- c(kol, list(list("Uboczne", function(x, i) x$uboczne)))
+  naglowek <- tags$tr(lapply(kol, function(k) tags$th(k[[1]], onclick = "sortuj(this)")))
+  wiersze <- lapply(seq_len(nrow(w)), function(i) {
+    x <- w[i, ]
+    tags$tr(`data-para` = i, class = if (i == 1) "wybrana" else NULL, onclick = sprintf("wybierz(%d)", i),
+      lapply(kol, function(k) { v <- k[[2]](x, i)
+        tags$td(`data-v` = as.character(v), class = if (is.character(v)) "seq" else NULL, as.character(v)) }))
+  })
+  div(class = "por-wrap", tags$table(class = "por", tags$thead(naglowek), tags$tbody(wiersze)))
+}
+
 legenda <- HTML(paste0("<div class='legenda'><i style='background:#0b7a75'></i>forward",
   "<i style='background:#b5367a'></i>reverse (zaznaczony na nici +)",
   "<i style='background:#dde8ee'></i>produkt<i style='background:#f4cf5b'></i>miejsce enzymu</div>"))
@@ -299,6 +351,7 @@ server <- function(input, output, session) {
         div(class = "opis", paste("Matryca:", r$n, "pz. Kliknij wiersz, aby zobaczyć szczegóły pary.")),
         mapka(r$w, r$n)),
       downloadButton("csv", "Pobierz wszystkie pary (CSV)"),
+      tabela_porownawcza(r$w),
       uiOutput("szczegoly"),
       div(class = "karty", lapply(seq_len(nrow(r$w)), function(i) karta(r$w[i, ], i))))
   })
@@ -417,10 +470,10 @@ server <- function(input, output, session) {
           if (r$ma_szablon) {
             if (is.null(pa$produkty) || !nrow(pa$produkty))
               div(class = "uwaga zle", "Ta para nie daje produktu w podanej matrycy.")
-            else tabela_html(data.frame(Od = pa$produkty$od, Do = pa$produkty$do,
-                                        `Długość (pz)` = pa$produkty$produkt_pz,
-                                        `Niedop. F` = pa$produkty$niedop_f, `Niedop. R` = pa$produkty$niedop_r,
-                                        check.names = FALSE))
+            else tabela_html(setNames(
+              data.frame(pa$produkty$od, pa$produkty$do, pa$produkty$produkt_pz,
+                         pa$produkty$niedop_f, pa$produkty$niedop_r),
+              c("Od", "Do", "Długość (pz)", "Niedop. F", "Niedop. R")))
           })
       })
   })
