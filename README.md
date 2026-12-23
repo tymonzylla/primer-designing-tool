@@ -1,5 +1,7 @@
 # primer-design-tool
 
+[![Testy](https://github.com/tymonzylla/primer-designing-tool/actions/workflows/testy.yml/badge.svg)](https://github.com/tymonzylla/primer-designing-tool/actions/workflows/testy.yml)
+
 Projektowanie starterów PCR w R (base R + Shiny do aplikacji).
 
 ## Aplikacja (v0.5)
@@ -26,6 +28,9 @@ Projektowanie starterów PCR w R (base R + Shiny do aplikacji).
     Rscript tests/test_app.R
     Rscript tests/test_v05.R             # eksony i izoformy, bez internetu (makieta NCBI)
     Rscript tests/test_ncbi_na_zywo.R    # sprawdza prawdziwy NCBI, wymaga internetu
+
+Pierwsze cztery zestawy uruchamiają się automatycznie na GitHubie przy każdej zmianie na `main`
+i przy każdym pull requeście (zakładka Actions). Test na żywym NCBI uruchamiamy ręcznie.
 
 ## Ograniczenia
 - Specyficzność sprawdzana tylko w podanej bazie (to nie BLAST na całym genomie).
