@@ -1,4 +1,4 @@
-# Aplikacja Shiny v0.5. Uruchom z folderu projektu: Rscript -e 'shiny::runApp(".", launch.browser=TRUE)'
+# Aplikacja Shiny v0.6. Uruchom z folderu projektu: Rscript -e 'shiny::runApp(".", launch.browser=TRUE)'
 # Serwery często mają język bez UTF-8, wtedy polskie znaki wyświetlają się jako <U+017A>. Wymuszamy UTF-8.
 # UWAGA: nie używaj polskich liter w NAZWACH argumentów (c("Zażółć" = 1)), bo przy takim języku się psują;
 # etykiety zapisuj jako wartości: setNames(c("a", "b"), c("Zażółć", "Gęślą")).
@@ -11,6 +11,7 @@ source("R/primer_design.R")
 source("R/specificity.R")
 source("R/narzedzia.R")
 source("R/anotacje.R")
+source("R/blast.R")
 
 styl <- "
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap');
@@ -76,6 +77,9 @@ summary{display:list-item;cursor:pointer;margin:8px 0 14px;font-weight:600}
 .por .seq{font-size:12px}
 .ograniczenia{margin-top:18px;font-size:12px;color:var(--szary);line-height:1.5}
 .uwaga{margin:6px 0;font-size:14px}
+.blast{margin-top:14px;border-top:1px solid var(--linia);padding-top:12px}
+.blast-czeka{background:#fff8e8;border:1px solid #f0d9a8;border-radius:6px;padding:10px;font-size:13px;margin-top:8px}
+.rid{font-family:'IBM Plex Mono',monospace;font-weight:600}
 "
 
 skrypt <- "
@@ -147,6 +151,18 @@ ui <- fluidPage(
                                          c("Nie uwzględniaj", "Pokaż, które izoformy daje para",
                                            "Tylko pary dające produkt w każdej izoformie"))),
           div(class = "opis", "Adnotacje eksonów i izoform pobieram z rekordu NCBI, więc działają po podaniu numeru accession (np. NM_002046).")),
+        tags$details(
+          tags$summary("Specyficzność przez BLAST (NCBI)"),
+          selectInput("blast_baza", "Baza", width = "100%",
+                      choices = setNames(names(BLAST_BAZY), unname(BLAST_BAZY))),
+          selectInput("blast_organizm", "Ogranicz do organizmu", width = "100%",
+                      choices = c(setNames(names(BLAST_ORGANIZMY), unname(BLAST_ORGANIZMY)),
+                                  setNames("", "bez ograniczenia"))),
+          textInput("blast_email", "Twój e-mail (NCBI o to prosi)", width = "100%",
+                    placeholder = "nazwa@example.com"),
+          div(class = "opis",
+              "BLAST uruchamiasz przyciskiem przy wybranej parze. Publiczna kolejka NCBI bywa wolna, ",
+              "więc wynik potrafi przyjść po kilkunastu minutach.")),
         tags$details(
           tags$summary("Parametry zaawansowane"),
           div(class = "dwa",
@@ -272,6 +288,44 @@ starter_ui <- function(nazwa, klasa, ogon, seq, tm, tm_pelny, gc, poz) {
     div(class = "opis", sprintf("%s, GC %.1f%%, %d nt, %s", tm_txt, gc, nchar(seq), poz)))
 }
 
+czas_mmss <- function(sek) sprintf("%d:%02d", sek %/% 60, sek %% 60)
+
+# Panel BLAST przy wybranej parze: przycisk, stan oczekiwania albo wynik
+blast_ui <- function(st, teraz) {
+  naglowek <- div(class = "opis", tags$b("Specyficzność przez BLAST (NCBI)"))
+  if (is.null(st)) return(div(class = "blast", naglowek,
+    div(class = "przyciski",
+      actionButton("blast_start", "Sprawdź tę parę w BLAST", class = "kopiuj"),
+      actionButton("blast_wznow", "Mam już RID, sprawdź wynik", class = "kopiuj"))))
+
+  if (!is.null(st$blad))
+    return(div(class = "blast", naglowek, div(class = "uwaga zle", st$blad),
+      div(class = "przyciski", actionButton("blast_reset", "Spróbuj jeszcze raz", class = "kopiuj"))))
+
+  if (is.null(st$wynik)) {
+    czeka <- as.integer(difftime(teraz, st$start, units = "secs"))
+    return(div(class = "blast", naglowek,
+      div(class = "blast-czeka",
+        sprintf("Zapytanie w kolejce NCBI od %s. ", czas_mmss(czeka)),
+        "Publiczna kolejka bywa wolna i potrafi to potrwać kilkanaście minut. ",
+        "Możesz w tym czasie korzystać z aplikacji — sprawdzam co minutę. ",
+        tags$br(), "Numer zapytania (RID): ", span(class = "rid", st$rid),
+        tags$br(), "Jeśli zamkniesz kartę, wróć tu i wpisz ten numer, żeby odebrać wynik."),
+      div(class = "przyciski", actionButton("blast_reset", "Przerwij", class = "kopiuj"))))
+  }
+
+  w <- st$wynik
+  naglowki <- div(class = "opis", sprintf("Para: F %s / R %s. RID %s.", st$forward, st$reverse, st$rid))
+  tresc <- if (!nrow(w)) div(class = "uwaga ok", podsumuj_blast(w))
+    else tagList(div(class = "uwaga zle", podsumuj_blast(w)),
+                 tabela_html(setNames(head(w, 25)[, c("sekwencja", "startery", "produkt_pz", "niedop")],
+                                      c("Sekwencja", "Startery", "Produkt (pz)", "Niedopasowania"))),
+                 if (nrow(w) > 25) div(class = "opis", sprintf("Pokazuję 25 z %d.", nrow(w))))
+  div(class = "blast", naglowek, naglowki, tresc,
+      div(class = "opis", st$uwaga_zakres),
+      div(class = "przyciski", actionButton("blast_reset", "Sprawdź inną parę", class = "kopiuj")))
+}
+
 # Gdzie względem granic eksonów leży para (zl = pozycje ostatnich zasad eksonów)
 opis_zlacz <- function(x, zl) {
   if (!length(zl)) return(NULL)
@@ -365,6 +419,69 @@ server <- function(input, output, session) {
   sel <- reactiveVal(1L)
   observeEvent(input$wybor, sel(as.integer(input$wybor)))
 
+  # --- BLAST: stan trzymamy w jednym obiekcie, bo zapytanie żyje dłużej niż jedno kliknięcie
+  blast <- reactiveVal(NULL)
+  zegar_teraz <- function() { zegar(); Sys.time() }
+  zegar <- reactiveTimer(5000)       # tylko do odliczania na ekranie
+  observeEvent(input$blast_reset, blast(NULL))
+
+  zacznij_blast <- function(rid = NULL) {
+    r <- wynik()
+    if (is.null(r) || !is.null(r$blad) || !nrow(r$w)) return()
+    i <- min(sel(), nrow(r$w)); x <- r$w[i, ]
+    st <- list(rid = rid, start = Sys.time(), ostatnie = Sys.time() - 120,
+               forward = x$forward, reverse = x$reverse,
+               dl_f = nchar(x$forward), dl_r = nchar(x$reverse), produkt = x$produkt_pz,
+               akcesja = r$akcesja, baza = input$blast_baza, wynik = NULL, blad = NULL,
+               uwaga_zakres = sprintf(paste("Przeszukano bazę %s%s. Trafienie liczy się jako miejsce startu,",
+                                            "gdy dopasowanie obejmuje koniec 3' startera i ma najwyżej 3 niedopasowania;",
+                                            "ich rozmieszczenia tabela BLAST nie podaje, więc tego nie sprawdzamy."),
+                                      BLAST_BAZY[[input$blast_baza]],
+                                      if (nzchar(input$blast_organizm))
+                                        paste0(", organizm: ", BLAST_ORGANIZMY[[input$blast_organizm]]) else ""))
+    if (is.null(rid)) {
+      st <- tryCatch({
+        o <- blast_wyslij(x$forward, x$reverse, input$blast_baza, input$blast_organizm, input$blast_email)
+        modifyList(st, list(rid = o$rid))
+      }, error = function(e) modifyList(st, list(blad = conditionMessage(e))))
+    }
+    blast(st)
+  }
+  observeEvent(input$blast_start, zacznij_blast())
+  observeEvent(input$blast_wznow, showModal(modalDialog(
+    title = "Odbierz wynik wcześniejszego zapytania",
+    textInput("blast_rid", "Numer zapytania (RID)", placeholder = "np. JSP7ZE0X016"),
+    footer = tagList(modalButton("Anuluj"), actionButton("blast_rid_ok", "Sprawdź")))))
+  observeEvent(input$blast_rid_ok, {
+    removeModal()
+    rid <- toupper(trimws(input$blast_rid))
+    if (grepl("^[A-Z0-9_-]{5,}$", rid)) zacznij_blast(rid)
+  })
+
+  # Odpytywanie: NCBI prosi, by nie pytać o ten sam RID częściej niż raz na minutę
+  observe({
+    zegar()
+    st <- isolate(blast())
+    if (is.null(st) || !is.null(st$blad) || !is.null(st$wynik) || is.null(st$rid)) return()
+    if (as.numeric(difftime(Sys.time(), st$ostatnie, units = "secs")) < BLAST_ODSTEP_S) return()
+    st$ostatnie <- Sys.time()
+    blast(st)
+    nowy <- tryCatch({
+      status <- blast_status(st$rid)
+      if (status == "WAITING") st
+      else if (status == "READY") {
+        d <- parsuj_tabular(blast_wyniki_tekst(st$rid))
+        w <- produkty_blast(d, st$dl_f, st$dl_r)
+        modifyList(st, list(wynik = odsiej_zamierzony(w, st$akcesja, st$produkt)))
+      }
+      else if (status == "UNKNOWN")
+        modifyList(st, list(blad = paste0("NCBI nie zna już zapytania ", st$rid,
+                                          ". Wyniki są przechowywane ograniczony czas — wyślij je jeszcze raz.")))
+      else modifyList(st, list(blad = paste0("BLAST zakończył się błędem (status ", status, ").")))
+    }, error = function(e) modifyList(st, list(blad = paste0("Nie udało się odpytać NCBI: ", conditionMessage(e)))))
+    blast(nowy)
+  })
+
   # --- projektowanie
   wynik <- eventReactive(input$start, {
     withProgress(message = "Szukam starterów…", tryCatch({
@@ -412,7 +529,7 @@ server <- function(input, output, session) {
       if (nrow(w)) w <- dodaj_ogony(w, ogon_f, ogon_r, p)
       enz <- unique(c(input$enz_f, input$enz_r)); enz <- enz[nzchar(enz)]
       list(w = w, szablon = szablon, n = nchar(szablon), uwaga = uwaga, enz = enz, zl = zl,
-           izo = if (!is.null(izo)) tabela_izoform(tr, inne))
+           akcesja = tr$nazwa, izo = if (!is.null(izo)) tabela_izoform(tr, inne))
     }, error = function(e) {
       tekst <- conditionMessage(e)
       if (grepl("cannot open", tekst))
@@ -474,7 +591,8 @@ server <- function(input, output, session) {
       div(class = "przyciski",
         tags$button("Kopiuj sekwencję produktu", class = "kopiuj", type = "button", onclick = "kopiuj(this)",
                     `data-seq` = sekwencja_produktu(r$szablon, x)),
-        downloadButton("zamowienie", "Pobierz do zamówienia (CSV)")))
+        downloadButton("zamowienie", "Pobierz do zamówienia (CSV)")),
+      blast_ui(blast(), zegar_teraz()))
   })
 
   output$csv <- downloadHandler("wyniki.csv",

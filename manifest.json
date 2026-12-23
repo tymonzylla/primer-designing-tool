@@ -921,6 +921,9 @@
     "R/anotacje.R": {
       "checksum": "e35bdc2432d4c5848c1756d4b264c0ff"
     },
+    "R/blast.R": {
+      "checksum": "519dae375aea8813bf0ba664e39f1162"
+    },
     "R/narzedzia.R": {
       "checksum": "f47f17652b32c92187005832f0533394"
     },
@@ -931,10 +934,10 @@
       "checksum": "9069c125108978b40f53aa2912dd4c61"
     },
     "README.md": {
-      "checksum": "a1074f4fd205d5f2d61995118bc19b1f"
+      "checksum": "f019ce4daa0eea60b707f68caa858c6c"
     },
     "app.R": {
-      "checksum": "83cc1f6b60b854dcd09cfc22f118fdc5"
+      "checksum": "86a10357302bb65530c90c9207e62784"
     },
     "data/przyklad.fasta": {
       "checksum": "56d8cd10752074111c7cb1f1f6c2fb96"
@@ -948,8 +951,11 @@
     "tests/test_app.R": {
       "checksum": "c176e09cce583dd254d798e9c3f9a446"
     },
+    "tests/test_blast.R": {
+      "checksum": "a6b5146f73e616480ce7e81286d5a32c"
+    },
     "tests/test_ncbi_na_zywo.R": {
-      "checksum": "dbcf8468b5a6e64db1149fdc1446290e"
+      "checksum": "912753a79ddcf733400bd713dd8984ce"
     },
     "tests/test_v04.R": {
       "checksum": "13b9873458f062278870625ae8b8d81d"

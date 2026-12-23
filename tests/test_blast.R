@@ -1,0 +1,96 @@
+# Uruchom z głównego folderu:  Rscript tests/test_blast.R
+# Testuje moduł BLAST bez internetu: odpowiedzi NCBI podmieniamy makietą.
+# Test na prawdziwym NCBI: Rscript tests/test_ncbi_na_zywo.R
+source("R/primer_design.R"); source("R/blast.R")
+
+# --- 1. budowa zapytania i odczyt RID -------------------------------------------------
+log_url <- character(0)
+makieta <- function(adres, limit_s = 90) {
+  log_url <<- c(log_url, adres)
+  if (grepl("CMD=Put", adres)) return("<p><!--QBlastInfoBegin\n    RID = ABCD1234567\n    RTOE = 27\nQBlastInfoEnd\n-->")
+  if (grepl("FORMAT_OBJECT=SearchInfo", adres)) return("QBlastInfoBegin\n\tStatus=WAITING\nQBlastInfoEnd")
+  "x"
+}
+blast_pobierz <- makieta
+
+o <- blast_wyslij("CCATGGGGAAGGTGAAGGTC", "AAATGAGCCCCAGCCTTCTC", "refseq_select_rna", "9606", "a@b.pl")
+stopifnot(o$rid == "ABCD1234567", o$rtoe == 27)
+u <- log_url[1]
+stopifnot(grepl("CMD=Put", u), grepl("PROGRAM=blastn", u), grepl("TASK=blastn-short", u),
+          grepl("DATABASE=refseq_select_rna", u), grepl("txid9606", u), grepl("tool=primer-designing-tool", u),
+          grepl("email=a%40b.pl", u), grepl("%3EF", u), grepl("CCATGGGGAAGGTGAAGGTC", u))
+# bez organizmu nie wysyłamy pustego ENTREZ_QUERY
+log_url <- character(0)
+invisible(blast_wyslij("ACGTACGTACGTACGTACGT", "TGCATGCATGCATGCATGCA", "nt", "", ""))
+stopifnot(!grepl("ENTREZ_QUERY", log_url[1]), !grepl("email=", log_url[1]), grepl("DATABASE=nt", log_url[1]))
+stopifnot(inherits(try(blast_wyslij("A", "C", "zla_baza"), silent = TRUE), "try-error"))
+# odmowa NCBI
+blast_pobierz <- function(...) "<p>Message ID#99 Error: CPU usage limit exceeded</p>"
+e <- try(blast_wyslij("A", "C"), silent = TRUE)
+stopifnot(inherits(e, "try-error"), grepl("Message ID#99", e))
+blast_pobierz <- makieta
+stopifnot(blast_status("ABCD1234567") == "WAITING")
+blast_pobierz <- function(...) "QBlastInfoBegin\n\tStatus=READY\n\tThereAreHits=yes\nQBlastInfoEnd"
+stopifnot(blast_status("x") == "READY")
+blast_pobierz <- function(...) "cos zupelnie innego"
+stopifnot(blast_status("x") == "UNKNOWN")
+
+# --- 2. parsowanie tabeli ---------------------------------------------------------------
+tab <- paste(c(
+  "# BLASTN 2.16.0+",
+  "# Query: F",
+  "# Database: refseq_select_rna",
+  "# Fields: query acc.ver, subject acc.ver, % identity, alignment length, mismatches, gap opens, q. start, q. end, s. start, s. end, evalue, bit score",
+  "# 4 hits found",
+  "F\tNM_002046.7\t100.000\t20\t0\t0\t1\t20\t75\t94\t2e-05\t40.1",
+  "R\tNM_002046.7\t100.000\t20\t0\t0\t1\t20\t411\t392\t2e-05\t40.1",
+  "F\tNM_999999.1\t95.000\t20\t1\t0\t1\t20\t500\t519\t3e-03\t34.2",
+  "R\tNM_999999.1\t95.000\t20\t1\t0\t1\t20\t900\t881\t3e-03\t34.2",
+  "F\tNM_888888.1\t90.000\t15\t0\t0\t1\t15\t10\t24\t1e-01\t28.0",   # nie obejmuje końca 3' (q_do 15 < 20)
+  "R\tNM_888888.1\t95.000\t20\t1\t0\t1\t20\t300\t281\t3e-03\t34.2",
+  ""), collapse = "\n")
+d <- parsuj_tabular(tab)
+stopifnot(nrow(d) == 6, identical(unique(d$starter), c("F", "R")), d$s_od[2] == 411, d$s_do[2] == 392,
+          d$niedop[3] == 1, is.numeric(d$evalue))
+stopifnot(nrow(parsuj_tabular("")) == 0, nrow(parsuj_tabular("# tylko komentarz")) == 0)
+# nazwy nadane przez NCBI zamiast tych z FASTA
+d2 <- parsuj_tabular("Query_1\tNM_1.1\t100\t20\t0\t0\t1\t20\t5\t24\t1e-5\t40\nQuery_2\tNM_1.1\t100\t20\t0\t0\t1\t20\t300\t281\t1e-5\t40")
+stopifnot(identical(d2$starter, c("F", "R")))
+
+# --- 3. miejsca startu -------------------------------------------------------------------
+m <- miejsca_startu(d, 20L, 20L)
+stopifnot(nrow(m) == 5)                                    # odpada trafienie bez końca 3'
+stopifnot(all(m$dlugosc >= 20 | m$q_do == 20))
+plus <- m[m$starter == "F" & m$sekwencja == "NM_002046.7", ]
+minus <- m[m$starter == "R" & m$sekwencja == "NM_002046.7", ]
+stopifnot(plus$nic == "+", minus$nic == "-", plus$poczatek5 == 75, minus$poczatek5 == 411)
+stopifnot(nrow(miejsca_startu(d, 20L, 20L, max_niedop = 0)) == 2)   # tylko dopasowania bez niedopasowań
+
+# --- 4. produkty ---------------------------------------------------------------------------
+w <- produkty_blast(d, 20L, 20L)
+stopifnot(nrow(w) == 2)
+gapdh <- w[w$sekwencja == "NM_002046.7", ]
+stopifnot(gapdh$produkt_pz == 337, gapdh$startery == "F+R", gapdh$niedop == 0)   # zgadza się z aplikacją
+inny <- w[w$sekwencja == "NM_999999.1", ]
+stopifnot(inny$produkt_pz == 401, inny$niedop == 2)
+# NM_888888.1 nie daje produktu, bo starter F nie może tam zainicjować syntezy
+stopifnot(!"NM_888888.1" %in% w$sekwencja)
+# limit długości produktu
+stopifnot(nrow(produkty_blast(d, 20L, 20L, max_produkt = 350)) == 1)
+# produkt z dwóch takich samych starterów (F+F) też jest wykrywany
+dff <- parsuj_tabular(paste(
+  "F\tNM_7.1\t100\t20\t0\t0\t1\t20\t100\t119\t1e-5\t40",
+  "F\tNM_7.1\t100\t20\t0\t0\t1\t20\t600\t581\t1e-5\t40", sep = "\n"))
+wff <- produkty_blast(dff, 20L, 20L)
+stopifnot(nrow(wff) == 1, wff$startery == "F+F", wff$produkt_pz == 501)
+stopifnot(nrow(produkty_blast(parsuj_tabular(""), 20L, 20L)) == 0)
+
+# --- 5. odsiewanie zamierzonego produktu -------------------------------------------------
+stopifnot(nrow(odsiej_zamierzony(w, "NM_002046.7", 337L)) == 1)          # zostaje tylko obcy
+stopifnot(nrow(odsiej_zamierzony(w, "NM_002046", 337L)) == 1)            # wersja bez numeru po kropce
+stopifnot(nrow(odsiej_zamierzony(w, "ref|NM_002046.7|", 337L)) == 1)     # format z kreskami
+stopifnot(nrow(odsiej_zamierzony(w, "NM_002046.7", 999L)) == 2)          # inna długość = to nie ten produkt
+stopifnot(nrow(odsiej_zamierzony(w, NA_character_, 337L)) == 2)
+stopifnot(grepl("^Brak produktów ubocznych", podsumuj_blast(odsiej_zamierzony(w[1, ], "NM_002046.7", 337L))))
+stopifnot(grepl("Produkty uboczne: 1", podsumuj_blast(odsiej_zamierzony(w, "NM_002046.7", 337L))))
+cat("Testy BLAST OK\n")

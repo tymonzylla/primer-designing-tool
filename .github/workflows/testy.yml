@@ -35,3 +35,6 @@ jobs:
 
       - name: Testy v0.5 (eksony i izoformy)
         run: Rscript tests/test_v05.R
+
+      - name: Testy BLAST
+        run: Rscript tests/test_blast.R
