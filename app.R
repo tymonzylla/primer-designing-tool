@@ -299,7 +299,8 @@ ui <- function(request) {
             textInput("zakres_f", tlumacz("ui_zakres_f")), textInput("zakres_r", tlumacz("ui_zakres_r"))),
           textInput("wlasny_f", tlumacz("ui_wlasny_f"), width = "100%"),
           textInput("wlasny_r", tlumacz("ui_wlasny_r"), width = "100%"),
-          checkboxInput("preferuj_3", tlumacz("ui_preferuj3")))),
+          checkboxInput("preferuj_3", tlumacz("ui_preferuj3")),
+          actionLink("przywroc_domyslne", tlumacz("ui_przywroc")))),
 
       conditionalPanel("input.zakladka == 'sprawdz'",
         textAreaInput("szablon2", tlumacz("ui_szablon2"), rows = 4,
@@ -337,14 +338,18 @@ ui <- function(request) {
           div(class = "opis", tlumacz("ui_taxid_opis"))),
         div(class = "opis", tlumacz("ui_organizm_opis"))),
 
+      # Polimeraza nie dotyczy tylko kalkulatora: regula na Ta jest inna dla Taq, a inna dla
+      # polimeraz korygujacych, wiec wybor musi byc widoczny takze przy projektowaniu.
+      selectInput("polimeraza", tlumacz("ui_polimeraza"), width = "100%",
+                  choices = setNames(names(POLIMERAZY),
+                                     vapply(POLIMERAZY, function(x) tlumacz(x$nazwa_klucz), ""))),
+
       conditionalPanel("input.zakladka == 'mieszanina'",
         div(class = "dwa",
           liczba("v_reakcji", tlumacz("ui_v_reakcji"), 25),
           liczba("n_reakcji", tlumacz("ui_n_reakcji"), 8),
           liczba("zapas", tlumacz("ui_zapas"), 10),
           liczba("cykli", tlumacz("ui_cykli"), 35)),
-        selectInput("polimeraza", tlumacz("ui_polimeraza"), width = "100%",
-                    choices = setNames(names(POLIMERAZY), vapply(POLIMERAZY, function(x) tlumacz(x$nazwa_klucz), ""))),
         checkboxInput("pcr_z_pary", tlumacz("ui_pcr_z_pary"), TRUE),
         conditionalPanel("!input.pcr_z_pary",
           div(class = "dwa",
@@ -783,6 +788,25 @@ server <- function(input, output, session) {
                       selected = if (identical(input$zastosowanie, "qpcr")) "miedzy" else "brak")
   }, ignoreInit = TRUE)
 
+  # Wartości domyślne pól zaawansowanych, w jednym miejscu, żeby przycisk przywracania
+  # i same pola nie rozjechały się ze sobą. Długość produktu zależy od zastosowania,
+  # więc liczymy ją z aktualnego wyboru, a nie wpisujemy tu na sztywno.
+  DOMYSLNE_POLA <- list(tm_min = 57, tm_max = 63, tm_opt = 60, tm_roznica = 3,
+                        dl_min = 18, dl_max = 25, dl_opt = 20, ile = 10,
+                        gc_min = 40, gc_max = 60, na = 50, mg = 1.5, dntp = 0.6, oligo = 50)
+  observeEvent(input$przywroc_domyslne, {
+    J()
+    for (id in names(DOMYSLNE_POLA)) updateNumericInput(session, id, value = DOMYSLNE_POLA[[id]])
+    z <- switch(if (is.null(input$zastosowanie)) "pcr" else input$zastosowanie,
+                qpcr = c(70, 200), klon = c(100, 3000), c(70, 1000))
+    updateNumericInput(session, "prod_min", value = z[1])
+    updateNumericInput(session, "prod_max", value = z[2])
+    for (id in c("zakres_f", "zakres_r", "wlasny_f", "wlasny_r"))
+      updateTextInput(session, id, value = "")
+    updateCheckboxInput(session, "preferuj_3", value = FALSE)
+    showNotification(tlumacz("ui_przywrocono"), duration = 4)
+  })
+
   warunki <- function() {
     w <- list(na = input$na, mg = input$mg, dntp = input$dntp, oligo = input$oligo)
     if (anyNA(unlist(w)) || any(unlist(w) < 0) || w$oligo <= 0)
@@ -1039,6 +1063,11 @@ server <- function(input, output, session) {
           starter_ui("Forward", "", x$ogon_f, x$forward, x$tm_f, x$tm_f_pelny, x$gc_f, paste(tlumacz("ui_od_pozycji"), x$start_f)),
           starter_ui("Reverse", "rev", x$ogon_r, x$reverse, x$tm_r, x$tm_r_pelny, x$gc_r, paste(tlumacz("ui_do_pozycji"), x$koniec_r)),
           div(class = "opis", tlumacz("ui_ta_opis", x$ta)),
+          # Reguła "niższe Tm − 5 °C" jest regułą dla Taq. Dla polimeraz korygujących
+          # producenci liczą Tm własnym modelem i podają własną regułę, więc podana tu
+          # liczba jest dla nich tylko punktem wyjścia do gradientu.
+          if (identical(input$polimeraza, "korekta"))
+            div(class = "uwaga", tlumacz("ui_ta_korekta")),
           ostrz,
           opis_zlacz(x, r$zl), opis_izo(x, pelny = TRUE),
           div(class = "uwaga",

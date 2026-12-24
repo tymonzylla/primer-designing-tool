@@ -240,8 +240,15 @@ dodaj_izoformy <- function(w, izoformy) {
   pr <- lapply(seq_len(nrow(w)), function(i) produkty_w_izoformach(w$forward[i], w$reverse[i], izoformy))
   w$izo_razem <- length(izoformy)
   w$izo_ile <- vapply(pr, function(v) sum(!is.na(v)), 0L)
-  w$izo_opis <- vapply(pr, function(v)
-    paste(sprintf("%s: %s", names(v), ifelse(is.na(v), "brak produktu", paste0(v, " pz"))), collapse = "; "), "")
+  # Izoformy bez produktu idą na początek: to jest ta informacja, dla której się tu patrzy.
+  # Teksty ze słownika, bo wcześniej "brak produktu" i "pz" były wpisane wprost i zostawały
+  # po polsku także w wersji angielskiej.
+  w$izo_opis <- vapply(pr, function(v) {
+    k <- order(!is.na(v), names(v))
+    opis <- vapply(k, function(i)
+      if (is.na(v[i])) tlumacz("ui_izo_bez_produktu") else tlumacz("ui_jedn_pz", v[i]), "")
+    paste(sprintf("%s: %s", names(v)[k], opis), collapse = "; ")
+  }, "")
   w
 }
 

@@ -934,19 +934,19 @@
       "checksum": "506406e7551fd4dcf1a625db8915e458"
     },
     "R/primer_design.R": {
-      "checksum": "c4462cefc2b18d333fbe4fa7c2e2b420"
+      "checksum": "a3ae0f783ff6bb4697c094ba9398eed3"
     },
     "R/specificity.R": {
       "checksum": "aee2dccaee11c25c604118c81082e78c"
     },
     "R/teksty.R": {
-      "checksum": "3c158747c976126cafe288ad168621fc"
+      "checksum": "feb12a78d46e6f7f3144e69e88506fa0"
     },
     "README.md": {
       "checksum": "b489b172da19b93ac4c7fd139e3f3e84"
     },
     "app.R": {
-      "checksum": "b41a6dd4f177ad6fb11b62323b84821c"
+      "checksum": "20b4a2559070dbbcf36746ba4451effd"
     },
     "data/przyklad.fasta": {
       "checksum": "56d8cd10752074111c7cb1f1f6c2fb96"
@@ -988,7 +988,7 @@
       "checksum": "69a5dea5bfb4dd396ea11d1a0cc4a99c"
     },
     "tests/test_teksty.R": {
-      "checksum": "e617e8a09daad5b3c4355ffcaf24a324"
+      "checksum": "e5540ef940a22056cc2f8ee98c3cf23c"
     },
     "tests/test_termodynamika.R": {
       "checksum": "b3ff27a3e10aeba4979a21c7f042e3d7"

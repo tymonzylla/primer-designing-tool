@@ -84,7 +84,8 @@ wyjscie <- c(
   zel_panelu_svg(c(400, 250), c("GAPDH", "ACTB")),
   widok_sekwencji(szab, w[1, ], enzymy = "BamHI"),
   paste(rysuj_dimer("GCGCGCGCGC", "GCGCGCGCGC", 0), collapse = "\n"),
-  paste(rysuj_spinke("GGGGCAAAATGCCCC", najlepsza_spinka("GGGGCAAAATGCCCC")), collapse = "\n"))
+  paste(rysuj_spinke("GGGGCAAAATGCCCC", najlepsza_spinka("GGGGCAAAATGCCCC")), collapse = "\n"),
+  dodaj_izoformy(w, c(pelna = szab, obca = paste(rev(strsplit(szab, "")[[1]]), collapse = "")))$izo_opis)
 razem <- paste(wyjscie, collapse = "\n")
 # polskie znaki diakrytyczne
 diakr <- regmatches(razem, gregexpr("[\u0105\u0107\u0119\u0142\u0144\u00f3\u015b\u017a\u017c\u0104\u0106\u0118\u0141\u0143\u00d3\u015a\u0179\u017b]", razem))[[1]]
