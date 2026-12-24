@@ -1045,7 +1045,11 @@ server <- function(input, output, session) {
     k <- kalkulacja()
     if (!is.null(k$blad)) return(div(class = "panel zle", k$blad))
     m <- k$m
-    liczby <- function(x) formatC(x, format = "f", digits = 2)
+    # Dwa miejsca po przecinku wystarczają prawie zawsze, ale objętość polimerazy bywa
+    # ułamkiem w rodzaju 0,125 µl i zaokrąglenie do 0,12 jest już inną liczbą niż
+    # w protokole. Trzecie miejsce pokazujemy tylko wtedy, gdy coś zmienia.
+    liczby <- function(x) formatC(x, format = "f",
+                                  digits = if (any(abs(x - round(x, 2)) > 1e-9)) 3 else 2)
     wiersze <- lapply(seq_len(nrow(m$tabela)), function(i) {
       osobno <- m$tabela$nazwa[i] %in% m$osobno
       tags$tr(
