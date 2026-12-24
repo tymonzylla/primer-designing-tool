@@ -141,3 +141,98 @@ produkty_pary <- function(df_f, df_r, lf, lr, max_produkt = 4000) {
   d <- d[order(d$niedop_f + d$niedop_r, d$produkt_pz), ]
   head(d, 10)
 }
+
+# --- Rysowanie dimerów i spinek (v0.8) -------------------------------------------
+# Pokazujemy, GDZIE startery się ze sobą sklejają, a nie tylko że się sklejają.
+
+komplementarne <- function(x, y) {
+  (x == "A" & y == "T") | (x == "T" & y == "A") | (x == "G" & y == "C") | (x == "C" & y == "G")
+}
+
+# Najlepsze ułożenie dwóch starterów względem siebie.
+# Górna nić: a zapisany 5'->3'. Dolna: b zapisany 3'->5' (czyli odwrócony), bo nici są antyrównoległe.
+# Wybieramy ułożenie o najdłuższym ciągu sparowanych zasad; przy remisie to z większą liczbą par.
+najlepszy_dimer <- function(a, b, tylko_koniec3 = FALSE) {
+  x <- strsplit(a, "")[[1]]
+  y <- rev(strsplit(b, "")[[1]])          # b od końca 3' do 5'
+  na <- length(x); nb <- length(y)
+  najl <- list(ciag = 0L, pary = 0L, przesuniecie = 0L)
+  for (d in (-(nb - 1)):(na - 1)) {
+    i <- seq_len(na)                       # pozycje w a
+    j <- i - d                             # odpowiadające pozycje w y
+    ok <- j >= 1 & j <= nb
+    if (!any(ok)) next
+    par <- rep(FALSE, na)
+    par[ok] <- komplementarne(x[i[ok]], y[j[ok]])
+    if (!any(par)) next
+    r <- rle(par)
+    ciag <- if (any(r$values)) max(r$lengths[r$values]) else 0L
+    if (tylko_koniec3) {
+      # liczy się tylko ułożenie, w którym sparowany jest koniec 3' któregoś startera
+      koniec_a <- par[na]
+      koniec_b <- ok[1] && isTRUE(par[1])  # pierwszy znak y to koniec 3' startera b
+      if (!koniec_a && !koniec_b) next
+    }
+    pary <- sum(par)
+    if (ciag > najl$ciag || (ciag == najl$ciag && pary > najl$pary))
+      najl <- list(ciag = as.integer(ciag), pary = as.integer(pary), przesuniecie = d)
+  }
+  najl
+}
+
+# Trzy linie tekstu: górny starter, mostki, dolny starter
+rysuj_dimer <- function(a, b, przesuniecie) {
+  x <- strsplit(a, "")[[1]]
+  y <- rev(strsplit(b, "")[[1]])
+  na <- length(x); nb <- length(y)
+  od <- min(1, 1 + przesuniecie); do <- max(na, nb + przesuniecie)
+  poz <- od:do
+  znak <- function(wek, przes) vapply(poz, function(k) {
+    i <- k - przes
+    if (i >= 1 && i <= length(wek)) wek[i] else " "
+  }, "")
+  gora <- znak(x, 0)
+  dol <- znak(y, przesuniecie)
+  most <- ifelse(gora != " " & dol != " " & komplementarne(gora, dol), "|", " ")
+  c(paste0("5'-", paste(gora, collapse = ""), "-3'"),
+    paste0("   ", paste(most, collapse = ""), "   "),
+    paste0("3'-", paste(dol, collapse = ""), "-5'"))
+}
+
+# Spinka: starter sklejający się sam ze sobą.
+# Trzon to lewe ramię z[i..i+L-1] sparowane z prawym ramieniem z[koniec-L+1..koniec],
+# czytanym od końca; pomiędzy nimi pętla o długości >= petla. Zwraca NULL, gdy nie ma trzonu >= trzon.
+najlepsza_spinka <- function(p, trzon = 4, petla = 3) {
+  z <- strsplit(p, "")[[1]]; n <- length(z)
+  najl <- NULL
+  if (n < 2 * trzon + petla) return(NULL)
+  for (i in 1:(n - 2 * trzon - petla + 1)) {
+    for (koniec in (i + 2 * trzon + petla - 1):n) {
+      L <- 0L
+      # rozciągamy trzon, dopóki zasady się parują i pętla nie zrobi się za krótka
+      while (komplementarne(z[i + L], z[koniec - L]) &&
+             (koniec - L) - (i + L) - 1L >= petla) L <- L + 1L
+      if (L >= trzon && (is.null(najl) || L > najl$dlugosc))
+        najl <- list(dlugosc = L, lewy = i, prawy = koniec - L + 1L,
+                     petla = (koniec - L) - (i + L) + 1L)
+    }
+  }
+  najl
+}
+
+# Rysunek spinki: oba ramiona trzonu naprzeciw siebie, pętla z prawej strony
+rysuj_spinke <- function(p, s) {
+  z <- strsplit(p, "")[[1]]; n <- length(z)
+  lewa <- z[s$lewy:(s$lewy + s$dlugosc - 1L)]
+  prawa <- z[(s$prawy + s$dlugosc - 1L):s$prawy]        # od końca: staje naprzeciw lewego ramienia
+  przed <- paste(z[seq_len(s$lewy - 1L)], collapse = "")
+  po_idx <- seq_len(n)[seq_len(n) > s$prawy + s$dlugosc - 1L]
+  po <- paste(z[po_idx], collapse = "")
+  petla <- paste(z[(s$lewy + s$dlugosc):(s$prawy - 1L)], collapse = "")
+  szer <- max(nchar(przed), nchar(po))
+  c(paste0("5'-", strrep(" ", szer - nchar(przed)), przed, paste(lewa, collapse = ""), "\\"),
+    paste0("   ", strrep(" ", szer), strrep("|", s$dlugosc), " ", petla),
+    paste0("3'-", strrep(" ", szer - nchar(po)), rev_txt(po), paste(prawa, collapse = ""), "/"))
+}
+
+rev_txt <- function(x) paste(rev(strsplit(x, "")[[1]]), collapse = "")

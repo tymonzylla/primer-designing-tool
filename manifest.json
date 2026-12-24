@@ -925,7 +925,7 @@
       "checksum": "519dae375aea8813bf0ba664e39f1162"
     },
     "R/narzedzia.R": {
-      "checksum": "f47f17652b32c92187005832f0533394"
+      "checksum": "b27609aa0821445c50ecc740e40a6f39"
     },
     "R/pcr.R": {
       "checksum": "995d9f3f9934d84a606b71585750db33"
@@ -937,10 +937,10 @@
       "checksum": "9069c125108978b40f53aa2912dd4c61"
     },
     "README.md": {
-      "checksum": "4397b42a74fee73ddbba66b8e658a35e"
+      "checksum": "a5538e92d39b7fc286e01e5c4509e66d"
     },
     "app.R": {
-      "checksum": "725da070c4a90b4450a628304900c0a2"
+      "checksum": "9aa3431de77d027e0029060429b4ad03"
     },
     "data/przyklad.fasta": {
       "checksum": "56d8cd10752074111c7cb1f1f6c2fb96"
@@ -952,13 +952,16 @@
       "checksum": "0246342794722f0d61fe0ebc25d830ac"
     },
     "tests/test_app.R": {
-      "checksum": "c176e09cce583dd254d798e9c3f9a446"
+      "checksum": "7db4c7faa3a44c3b8e7e76d0e2194200"
     },
     "tests/test_blast.R": {
       "checksum": "a6b5146f73e616480ce7e81286d5a32c"
     },
     "tests/test_diagnostyka.R": {
       "checksum": "10d414c66b635a07de77b2b13b016272"
+    },
+    "tests/test_dimery.R": {
+      "checksum": "2054cfe76ed77a003689129b4d01bcae"
     },
     "tests/test_ncbi_na_zywo.R": {
       "checksum": "912753a79ddcf733400bd713dd8984ce"
@@ -970,7 +973,7 @@
       "checksum": "13b9873458f062278870625ae8b8d81d"
     },
     "tests/test_v05.R": {
-      "checksum": "d6937638043003f0e209f739ebee410a"
+      "checksum": "9afd1426805e6fbdc55677324c58ebc1"
     },
     "wyniki.csv": {
       "checksum": "5af02e0c6da05f2fc0165cfc41ec6f2a"

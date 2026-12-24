@@ -44,3 +44,6 @@ jobs:
 
       - name: Testy diagnostyki
         run: Rscript tests/test_diagnostyka.R
+
+      - name: Testy dimerów i spinek
+        run: Rscript tests/test_dimery.R

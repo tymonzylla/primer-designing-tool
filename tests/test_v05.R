@@ -179,10 +179,12 @@ testServer(server, {
   stopifnot(is.null(r$blad), identical(r$zl, c(150L, 250L, 400L)), nrow(r$izo) == 3, nrow(r$w) >= 3, !is.null(r$w$izo_ile))
   h <- html(output$wyniki)
   stopifnot(grepl("Izoformy genu \\(3\\)", h), grepl("NM_999002.1", h), grepl("Pomarańczowe linie", h),
-            grepl("Granica eksonów po pozycji 250", h), grepl("Izoformy: produkt w", h),
-            grepl("Granice eksonów", h), grepl("Granice eksonów między starterami", h, ignore.case = FALSE) || grepl("ranice eksonów między starterami", h))
+            grepl("Granica eksonów po pozycji 250", h), grepl("Granice eksonów", h),
+            grepl("<td[^>]*>[0-9]+/3</td>", h))                      # kolumna izoform w tabeli porównawczej
   d <- html(output$szczegoly)
-  stopifnot(grepl("class='k[0-9] zl'", d), grepl("granica eksonów", d), grepl("NR_999003.1", d), grepl("brak produktu|pz", d))
+  stopifnot(grepl("class='k[0-9] zl'", d), grepl("granica eksonów", d), grepl("NR_999003.1", d),
+            grepl("brak produktu|pz", d), grepl("Izoformy: produkt w", d),   # szczegóły pary, nie lista
+            grepl("Granice eksonów między starterami|starter . obejmuje granicę", d))
   # tryb "wszystkie izoformy": każda para daje produkt w każdej izoformie
   ustaw(session, start = 2, izo_tryb = "wszystkie")
   r <- wynik(); stopifnot(is.null(r$blad), all(r$w$izo_ile == 3), grepl("3/3", html(output$wyniki)))

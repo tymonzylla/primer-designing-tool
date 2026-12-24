@@ -16,7 +16,7 @@ testServer(server, {
   # 1. zwykłe projektowanie
   ustaw(session, start = 1, sprawdz = 0)
   r <- wynik(); stopifnot(is.null(r$blad), nrow(r$w) == 5, all(r$w$produkt_calk == r$w$produkt_pz))
-  h <- html(output$wyniki); stopifnot(grepl("Para 5", h), grepl("wybierz\\(3\\)", h))
+  h <- html(output$wyniki); stopifnot(grepl("wybierz\\(3\\)", h), !grepl("class=\"karty\"", h))
   stopifnot(grepl("class=\"por\"", h), grepl("sortuj\\(this\\)", h), grepl("data-para=\"5\"", h), grepl("Produkt \\(pz\\)", h))
   stopifnot(grepl("Wybrana para: 1", html(output$szczegoly)), grepl("svg", html(output$szczegoly)))
   # wybór pary

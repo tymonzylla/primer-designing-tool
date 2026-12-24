@@ -39,7 +39,8 @@ summary{display:list-item;cursor:pointer;margin:8px 0 14px;font-weight:600}
 #zakladka{border:1px solid var(--linia);border-radius:6px;overflow:hidden;margin-bottom:16px}
 #zakladka .radio-inline{flex:1;margin:0!important;padding:0!important;text-align:center;position:relative}
 #zakladka input{position:absolute;opacity:0}
-#zakladka .radio-inline span{display:block;padding:9px 4px;cursor:pointer;font-weight:600;font-size:14px}
+#zakladka .radio-inline span{display:block;padding:9px 3px;cursor:pointer;font-weight:600;font-size:13px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #zakladka input:checked + span{background:var(--tusz);color:#fff}
 .przyklad{padding:0;margin:-8px 0 14px;font-size:13px}
 .mapa{margin-bottom:20px}.mapa svg{width:100%;height:auto}
@@ -56,9 +57,6 @@ summary{display:list-item;cursor:pointer;margin:8px 0 14px;font-weight:600}
   .seq{font-size:14px}
 }
 .wiersz-mapy{cursor:pointer}.wiersz-mapy:hover rect{fill:#eef2f4}
-.karty{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px;margin-top:14px}
-@media(max-width:500px){.karty{grid-template-columns:1fr}}
-.karta.wybrana{border:2px solid var(--tusz)}
 .szczegoly{margin-top:14px;border:2px solid var(--tusz)}
 .gora{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
 .gora b{font-size:18px}
@@ -99,6 +97,8 @@ summary{display:list-item;cursor:pointer;margin:8px 0 14px;font-weight:600}
 .blast{margin-top:14px;border-top:1px solid var(--linia);padding-top:12px}
 .blast-czeka{background:#fff8e8;border:1px solid #f0d9a8;border-radius:6px;padding:10px;font-size:13px;margin-top:8px}
 .rid{font-family:'IBM Plex Mono',monospace;font-weight:600}
+.rysunek{font-family:'IBM Plex Mono',monospace;font-size:13px;line-height:1.35;white-space:pre;overflow-x:auto;
+  background:#f7fafb;border:1px solid var(--linia);border-radius:6px;padding:10px;margin:8px 0}
 "
 
 skrypt <- "
@@ -117,8 +117,6 @@ function sortuj(th){
 }
 function wybierz(i){
   Shiny.setInputValue('wybor', i, {priority:'event'});
-  document.querySelectorAll('.karta.para').forEach(function(e){e.classList.remove('wybrana')});
-  var c=document.getElementById('para'+i); if(c) c.classList.add('wybrana');
   document.querySelectorAll('.por tbody tr').forEach(function(e){e.classList.toggle('wybrana', e.dataset.para==i)});
   var s=document.getElementById('szczegoly');
   if(s) setTimeout(function(){s.scrollIntoView({behavior:'smooth',block:'start'})},150);
@@ -149,8 +147,6 @@ ui <- fluidPage(
                     choices = setNames(c("pcr", "qpcr", "klon"),
                                        c("PCR standardowy (70–1000 pz)", "qPCR, krótki produkt (70–200 pz)",
                                          "Klonowanie, dłuższy produkt (100–3000 pz)"))),
-        textInput("baza", "Sprawdź specyficzność w (opcjonalnie)", width = "100%",
-                  placeholder = "accession po przecinku"),
         tags$details(
           tags$summary("Ogony 5′ (klonowanie)"),
           wybor_enzymu("enz_f", "Miejsce enzymu na starterze F"),
@@ -173,8 +169,11 @@ ui <- fluidPage(
                                            "Tylko pary dające produkt w każdej izoformie"))),
           div(class = "opis", "Adnotacje eksonów i izoform pobieram z rekordu NCBI, więc działają po podaniu numeru accession (np. NM_002046).")),
         tags$details(
-          tags$summary("Specyficzność przez BLAST (NCBI)"),
-          selectInput("blast_baza", "Baza", width = "100%",
+          tags$summary("Specyficzność"),
+          textInput("baza", "Szybkie sprawdzenie we własnej liście (opcjonalnie)", width = "100%",
+                    placeholder = "accession po przecinku"),
+          div(class = "opis", "Albo pełny BLAST w NCBI, uruchamiany przyciskiem przy wybranej parze:"),
+          selectInput("blast_baza", "Baza BLAST", width = "100%",
                       choices = setNames(names(BLAST_BAZY), unname(BLAST_BAZY))),
           selectInput("blast_organizm", "Ogranicz do organizmu", width = "100%",
                       choices = c(setNames(names(BLAST_ORGANIZMY), unname(BLAST_ORGANIZMY)),
@@ -365,6 +364,28 @@ lejek <- function(d) {
   div(tags$details(tags$summary("Dlaczego nic nie znaleziono?"), tabela), div(class = "uwaga", rada))
 }
 
+rysunek_html <- function(linie, podpis = NULL) tagList(
+  div(class = "rysunek", paste(linie, collapse = "\n")),
+  if (!is.null(podpis)) div(class = "opis", podpis))
+
+# Rysunki sklejeń dla jednego startera: spinka i self-dimer
+rysunki_startera <- function(seq) {
+  wynik <- list()
+  sp <- najlepsza_spinka(seq)
+  if (!is.null(sp))
+    wynik[[length(wynik) + 1]] <- tags$details(
+      tags$summary(sprintf("Pokaż spinkę (trzon %d par, pętla %d nt)", sp$dlugosc, sp$petla)),
+      rysunek_html(rysuj_spinke(seq, sp),
+        "Starter zwija się sam na siebie. Zwinięty nie przyłącza się do matrycy, więc reakcja idzie słabiej."))
+  d <- najlepszy_dimer(seq, seq)
+  if (d$ciag >= 4)
+    wynik[[length(wynik) + 1]] <- tags$details(
+      tags$summary(sprintf("Pokaż self-dimer (najdłuższy ciąg %d par, razem %d)", d$ciag, d$pary)),
+      rysunek_html(rysuj_dimer(seq, seq, d$przesuniecie),
+        "Dwie kopie tego samego startera sklejają się ze sobą zamiast z matrycą."))
+  wynik
+}
+
 czas_mmss <- function(sek) sprintf("%d:%02d", sek %/% 60, sek %% 60)
 
 # Panel BLAST przy wybranej parze: przycisk, stan oczekiwania albo wynik
@@ -427,25 +448,6 @@ opis_izo <- function(x, pelny = FALSE) {
   kawalki <- strsplit(x$izo_opis, "; ", fixed = TRUE)[[1]]
   d <- data.frame(Transkrypt = sub(": .*$", "", kawalki), Produkt = sub("^.*?: ", "", kawalki))
   tagList(glowny, tabela_html(d))
-}
-
-karta <- function(x, i, zl = integer(0)) {
-  spec <- if (is.null(x$uboczne)) span(class = "opis", "Specyficzność niesprawdzona")
-    else if (x$uboczne == 0) span(class = "ok", "Brak produktów ubocznych w bazie")
-    else span(class = "zle", paste0("Produkty uboczne: ", x$uboczne, ". ", x$gdzie))
-  rozmiar <- if (x$produkt_calk != x$produkt_pz)
-    sprintf("Produkt %d pz (z ogonami %d pz)", x$produkt_pz, x$produkt_calk) else sprintf("Produkt %d pz", x$produkt_pz)
-  div(class = paste("karta para", if (i == 1) "wybrana" else ""), id = paste0("para", i),
-    div(class = "gora", tags$b(paste("Para", i)), span(rozmiar)),
-    starter_ui("Forward", "", x$ogon_f, x$forward, x$tm_f, x$tm_f_pelny, x$gc_f, paste("od pozycji", x$start_f)),
-    starter_ui("Reverse", "rev", x$ogon_r, x$reverse, x$tm_r, x$tm_r_pelny, x$gc_r, paste("do pozycji", x$koniec_r)),
-    div(class = "opis", sprintf("Ta ≈ %.1f °C", x$ta)),
-    opis_zlacz(x, zl), opis_izo(x),
-    spec,
-    div(class = "przyciski",
-      tags$button("Pokaż na sekwencji", class = "kopiuj", type = "button", onclick = sprintf("wybierz(%d)", i)),
-      tags$button("Kopiuj parę", class = "kopiuj", type = "button", onclick = "kopiuj(this)",
-                  `data-seq` = paste0("F: ", x$forward_pelny, "\nR: ", x$reverse_pelny))))
 }
 
 # Sortowalna tabela porównawcza wszystkich par; kliknięcie nagłówka sortuje, kliknięcie wiersza wybiera parę
@@ -632,8 +634,7 @@ server <- function(input, output, session) {
         tags$b(sprintf("Izoformy genu (%d)", nrow(r$izo))), tabela_html(r$izo)),
       downloadButton("csv", "Pobierz wszystkie pary (CSV)"),
       tabela_porownawcza(r$w, r$zl),
-      uiOutput("szczegoly"),
-      div(class = "karty", lapply(seq_len(nrow(r$w)), function(i) karta(r$w[i, ], i, r$zl))))
+      uiOutput("szczegoly"))
   })
 
   output$szczegoly <- renderUI({
@@ -651,6 +652,9 @@ server <- function(input, output, session) {
       sprintf("produkt %d pz (z ogonami %d pz)", x$produkt_pz, x$produkt_calk) else sprintf("produkt %d pz", x$produkt_pz)
     div(class = "karta szczegoly",
       div(class = "gora", tags$b(sprintf("Wybrana para: %d", i)), span(rozmiar)),
+      if (!is.null(x$uboczne))
+        (if (x$uboczne == 0) div(class = "uwaga ok", "Brak produktów ubocznych w podanej liście sekwencji")
+         else div(class = "uwaga zle", sprintf("Produkty uboczne w podanej liście: %d. %s", x$uboczne, x$gdzie))),
       div(class = "kolumny",
         div(
           starter_ui("Forward", "", x$ogon_f, x$forward, x$tm_f, x$tm_f_pelny, x$gc_f, paste("od pozycji", x$start_f)),
@@ -801,7 +805,9 @@ server <- function(input, output, session) {
       para <- NULL
       if (!is.null(f) && !is.null(r)) {
         af <- st[[1]]$a; ar <- st[[2]]$a
-        para <- list(dtm = abs(af$tm - ar$tm), ta = min(af$tm, ar$tm) - 5,
+        rys <- najlepszy_dimer(f, r)
+        rys$linie <- rysuj_dimer(f, r, rys$przesuniecie)
+        para <- list(dtm = abs(af$tm - ar$tm), ta = min(af$tm, ar$tm) - 5, rys = rys,
                      dimer = max_komplementarnosc(f, r), dimer3 = max_komplementarnosc(f, r, TRUE),
                      produkty = if (!is.null(szablon)) produkty_pary(st[[1]]$traf, st[[2]]$traf, nchar(f), nchar(r)))
       }
@@ -837,6 +843,7 @@ server <- function(input, output, session) {
               chip(a$klamra, if (a$klamra) "G/C na końcu 3′" else "brak G/C na końcu 3′"),
               chip(!a$spinka, if (a$spinka) "możliwa spinka" else "brak spinek"),
               chip(!zle_dimer, if (zle_dimer) "możliwy self-dimer" else "brak self-dimeru")),
+          rysunki_startera(a$seq),
           traf)
       }),
       if (!is.null(r$para)) {
@@ -847,6 +854,11 @@ server <- function(input, output, session) {
           div(chip(pa$dtm <= 3, sprintf("różnica Tm %.1f °C", pa$dtm)),
               chip(!zle_c, if (zle_c) "możliwy dimer F+R" else "brak dimeru F+R"),
               chip(TRUE, sprintf("Ta ≈ %.1f °C", pa$ta))),
+          if (!is.null(pa$rys) && pa$rys$ciag >= 4) tags$details(
+            tags$summary(sprintf("Pokaż sklejenie F z R (najdłuższy ciąg %d par, razem %d)",
+                                 pa$rys$ciag, pa$rys$pary)),
+            rysunek_html(pa$rys$linie,
+              "Startery sklejają się ze sobą. Sklejone zużywają się na siebie zamiast na matrycę, a przy końcach 3' polimeraza może je wydłużyć i powstaje produkt złożony z samych starterów.")),
           if (r$ma_szablon) {
             if (is.null(pa$produkty) || !nrow(pa$produkty))
               div(class = "uwaga zle", "Ta para nie daje produktu w podanej matrycy.")
