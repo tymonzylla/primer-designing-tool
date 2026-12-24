@@ -1,34 +1,67 @@
-# primer-design-tool
+# Projektant starterów PCR
 
 [![Testy](https://github.com/tymonzylla/primer-designing-tool/actions/workflows/testy.yml/badge.svg)](https://github.com/tymonzylla/primer-designing-tool/actions/workflows/testy.yml)
 
-*English: the app is bilingual — add `?lang=en` to the address, or use the PL / EN switch in the top left corner.*
+**Aplikacja działa tutaj: https://tymonzylla-primer-designing-tool.share.connect.posit.cloud/**
+Nie wymaga logowania ani instalowania czegokolwiek.
 
-Projektowanie starterów PCR w R (base R + Shiny do aplikacji).
+*English: the interface is bilingual — add `?lang=en` to the address, or use the PL / EN switch in the top left corner.*
 
-## Aplikacja (v1.0)
-    Rscript -e 'shiny::runApp(".", launch.browser=TRUE)'
+Wpisujesz nazwę genu, dostajesz gotowe pary starterów: z omijaniem DNA genomowego, z policzoną
+temperaturą przyłączania, z mapką, widokiem sekwencji i listą do zamówienia. Napisane w czystym
+R (base R + Shiny), bez zewnętrznych pakietów bioinformatycznych — cała termodynamika,
+parsowanie rekordów NCBI i logika projektowania są w tym repozytorium.
 
-- **panel wielu genów (v1.0)**: wpisujesz listę genów, dostajesz po jednej parze na gen dobranej tak, żeby cały zestaw poszedł w jednym programie. Primer-BLAST i Primer3 projektują parę po parze, więc z założenia nie widzą pozostałych genów z zestawu. Panel widzi je wszystkie naraz i stąd trzy rzeczy, których tam nie ma:
-  - wspólna temperatura przyłączania dla całej płytki (geny nie do pogodzenia z resztą lądują na osobnej liście z powodem),
-  - **para jednego genu nie może przyłączać się do transkryptu innego genu z listy** — cDNA ze wszystkimi transkryptami trafia przecież do każdej studzienki. Aplikacja sama wybiera parę, która tego nie robi. Na prawdziwym przykładzie: w panelu GAPDH + ACTB + ACTG1 większość par dla ACTB daje produkt także na ACTG1, bo to paralogi; panel znajduje tę, która nie daje, i wybiera ją bez pytania,
-  - sklejenia między starterami różnych genów: panel ich unika, jeśli może, ale ustępują one pierwszeństwa punktowi wyżej. Przy jednej parze na studzienkę takie startery nigdy się nie spotykają; liczą się dopiero przy multipleksie, dlatego są pokazane jako informacja, a nie błąd.
-  Na końcu jeden plik CSV do zamówienia. Osobny przełącznik **multipleks** zmienia zasady na takie, jakie obowiązują, gdy wszystkie pary idą do jednej probówki: brak sklejeń przestaje być preferencją i staje się warunkiem, produkty muszą dać się rozróżnić na żelu (reguła skaluje się z długością, bo żel rozdziela logarytmicznie), a gen nie do pogodzenia z resztą wypada z probówki z podanym powodem. Do tego rysunek żelu całego panelu w jednej ścieżce. Multipleks ma sens przy zwykłym PCR odczytywanym na żelu — w qPCR z SYBR Green nie zadziała, bo barwnik nie odróżnia produktów,
-- projektowanie par starterów z sekwencji, pliku FASTA, numeru accession albo samej nazwy genu (np. `GAPDH`), którą aplikacja zamienia na transkrypt RefSeq. **Wybór organizmu** obejmuje człowieka, mysz, szczura, danio pręgowanego, muszkę owocową, nicienia, drożdże, *E. coli* i rzodkiewnik — ten sam wybór ogranicza też BLAST,
-- mapka par na matrycy i widok sekwencji z zaznaczonymi starterami,
-- ogony 5′ z miejscami enzymów restrykcyjnych (klonowanie), kontrola cięć w produkcie,
-- warunki reakcji (Na⁺, Mg²⁺, dNTP, stężenie startera) i orientacyjne Ta,
-- wirtualny żel, kopiowanie sekwencji, eksport listy do zamówienia (CSV),
-- zakładka „Sprawdź własne": Tm, GC, spinki, dimery, stabilność końca 3′, miejsca przyłączenia w matrycy (podanej tak samo: nazwą genu, accession albo sekwencją) i BLAST dla własnej pary,
-- eksony (v0.5): granice eksonów z adnotacji rekordu NCBI (albo wpisane ręcznie), tryby „granica eksonów między starterami" (omija gDNA) i „starter obejmuje granicę eksonów" (min. 7 zasad po stronie 5′ i 4 po stronie 3′), zaznaczenie granic na mapce i w widoku sekwencji,
-- kalkulator mieszaniny reakcyjnej i programu cykli (v0.7): objętości składników na reakcję i na wspólną mieszaninę z zapasem, czas wydłużania liczony z długości produktu, Ta i produkt brane z wybranej pary,
-- dwa języki (v0.9): cały interfejs i komunikaty po polsku i po angielsku, przełącznik PL / EN w rogu (adres `?lang=en`),
-- rysunki sklejeń (v0.8): pokazuje, w którym miejscu starter zwija się w spinkę albo skleja z drugim starterem, zamiast samego ostrzeżenia,
-- wyjaśnianie braku wyników (v0.7): gdy nie ma żadnej pary, aplikacja pokazuje, na którym warunku odpadli kandydaci, i podpowiada, co poluzować,
-- układ dopasowany do telefonu (v0.7): panel, mapka, tabele i widok sekwencji mieszczą się na wąskim ekranie,
-- specyficzność przez prawdziwy BLAST w NCBI (v0.6, rozszerzone w v0.9 o zakładkę „Sprawdź własne"): wysłanie pary, wybór bazy i organizmu, odpytywanie w tle (aplikacja nie zamiera na czas oczekiwania), odbiór wyniku po numerze RID, lista produktów ubocznych z pominięciem produktu zamierzonego,
-- ograniczenie projektowania do regionu kodującego (CDS) z adnotacji rekordu, przydatne przy klonowaniu całej ramki odczytu,
-- izoformy (v0.5): pobranie wszystkich transkryptów RefSeq genu z NCBI, informacja, w ilu izoformach para daje produkt (i jakiej długości), oraz tryb „tylko pary dające produkt w każdej izoformie".
+![Zrzut ekranu aplikacji](docs/ekran.png)
+
+## Co potrafi
+
+**Projektowanie.** Wejście to nazwa genu (`GAPDH`), numer accession (`NM_002046`), plik FASTA
+albo wklejona sekwencja. Wybór organizmu obejmuje człowieka, mysz, szczura, danio pręgowanego,
+muszkę owocową, nicienia, drożdże, *E. coli* i rzodkiewnik. Wynik to mapka par na matrycy,
+sortowalna tabela porównawcza i karta wybranej pary z widokiem sekwencji, wirtualnym żelem
+i eksportem do zamówienia (CSV).
+
+**qPCR i eksony.** Granice eksonów pochodzą z adnotacji rekordu NCBI (można je też wpisać
+ręcznie). Dwa tryby: „granica eksonów między starterami" (para nie zadziała na gDNA)
+i „starter obejmuje granicę eksonów". Dla genów jednoeksonowych aplikacja mówi wprost,
+że żadna para nie odróżni tu cDNA od gDNA, i podpowiada, co zrobić zamiast tego.
+
+**Izoformy.** Pobiera wszystkie transkrypty RefSeq genu i pokazuje, w ilu z nich para daje
+produkt i jakiej długości. Jest też tryb „tylko pary dające produkt w każdej izoformie".
+
+**Panel wielu genów.** Wpisujesz listę genów, dostajesz po jednej parze na gen dobranej tak,
+żeby cały zestaw poszedł w jednym programie. Primer-BLAST i Primer3 projektują parę po parze,
+więc z założenia nie widzą pozostałych genów z zestawu — panel widzi je wszystkie naraz:
+
+- wspólna temperatura przyłączania dla całej płytki (geny nie do pogodzenia z resztą lądują na osobnej liście z podanym powodem),
+- **para jednego genu nie może przyłączać się do transkryptu innego genu z listy.** cDNA ze wszystkimi transkryptami trafia przecież do każdej studzienki. Przykład z prawdziwych danych: w panelu GAPDH + ACTB + ACTG1 większość par dla ACTB daje produkt także na ACTG1, bo to paralogi. Panel znajduje tę, która nie daje, i wybiera ją bez pytania,
+- sklejenia między starterami różnych genów — panel ich unika, jeśli może, ale ustępują pierwszeństwa punktowi wyżej. Przy jednej parze na studzienkę takie startery nigdy się nie spotykają, więc są pokazane jako informacja, a nie błąd.
+
+Przełącznik **multipleks** zmienia zasady na te z jednej probówki: brak sklejeń staje się
+warunkiem, produkty muszą dać się rozróżnić na żelu (reguła skaluje się z długością, bo żel
+rozdziela logarytmicznie), a gen nie do pogodzenia z resztą wypada z probówki. Do tego rysunek
+żelu całego panelu w jednej ścieżce. Multipleks ma sens przy zwykłym PCR odczytywanym na żelu —
+w qPCR z SYBR Green nie zadziała, bo barwnik nie odróżnia produktów.
+
+**Specyficzność.** Dwie drogi. Szybka: wpisujesz nazwy genów (np. `ACTG1` przy projektowaniu
+ACTB) i w kilka sekund wiesz, czy para daje na nich produkt. Dokładna: prawdziwy BLAST w NCBI,
+z wyborem bazy i organizmu, odpytywaniem w tle i odbiorem wyniku po numerze RID — kolejka
+potrafi stać godzinami, więc jest też odnośnik otwierający wynik wprost na stronie NCBI.
+
+**Sprawdzanie cudzych starterów.** Osobna zakładka: wklejasz parę z publikacji albo
+z zamrażarki i dostajesz Tm, GC, spinki, dimery (z rysunkiem, gdzie dokładnie się sklejają),
+stabilność końca 3′, miejsca przyłączenia w matrycy i produkt. BLAST działa tu tak samo.
+
+**Kalkulator mieszaniny i programu cykli.** Objętości składników na reakcję i na wspólną
+mieszaninę z zapasem, ile mieszaniny wlać do probówki, czas wydłużania liczony z długości
+produktu. Ta i długość produktu można wziąć z wybranej pary.
+
+**Klonowanie.** Ogony 5′ z miejscami enzymów restrykcyjnych i kontrola, które enzymy tną
+w produkcie (raz, kilka razy albo wcale).
+
+**Reszta.** Wyjaśnianie braku wyników (na którym warunku odpadli kandydaci i co poluzować),
+układ dopasowany do telefonu, polski i angielski.
 
 ## Skąd biorą się liczby
 
@@ -43,47 +76,59 @@ Projektowanie starterów PCR w R (base R + Shiny do aplikacji).
 - **Objętości w mieszaninie** — C₁V₁ = C₂V₂ dla składników podanych stężeniem końcowym, a V = ilość / stężenie wyjściowe dla podanych ilością (polimeraza w jednostkach, matryca w ng). Woda dopełnia do objętości reakcji.
 - **Czas wydłużania** — z długości produktu: 60 s/kpz dla Taq, 30 s/kpz dla polimeraz korygujących, zaokrąglane w górę do 5 s, nie krócej niż 15 s. Wartości orientacyjne; producenci podają własne.
 
-## Skrypt
+## Ograniczenia
+
+Spisane celowo, bo narzędzie, które nie mówi, czego nie sprawdza, jest groźniejsze od takiego,
+które nie sprawdza nic:
+
+- Szybkie sprawdzenie specyficzności obejmuje tylko podane geny albo sekwencje — to nie jest przeszukanie całego genomu. Do tego służy BLAST.
+- BLAST: trafienie liczy się jako miejsce startu, gdy dopasowanie obejmuje koniec 3′ startera i ma najwyżej 3 niedopasowania, a produkt musi pomieścić oba startery w całości. Tabela BLAST nie podaje, gdzie leżą niedopasowania, więc ich rozmieszczenia przy końcu 3′ nie sprawdzamy — Primer-BLAST robi to dokładniej.
+- Publiczna kolejka BLAST w NCBI bywa wolna: zwykle kilkanaście minut, ale zdarzyły się ponad dwie godziny. Numer RID zostaje, więc po wynik można wrócić później.
+- Eksony i izoformy wymagają adnotacji z NCBI, czyli nazwy genu albo numeru accession. Dla wklejonej sekwencji granice eksonów można wpisać ręcznie.
+- Geny jednoeksonowe (np. `SOX2`, `JUN`) nie mają granicy eksonów, więc **nie da się** zaprojektować dla nich pary omijającej DNA genomowe. To ograniczenie biologii, nie narzędzia; aplikacja mówi to wprost i podpowiada DNazę oraz kontrolę bez odwrotnej transkryptazy.
+- Starter jest uznany za obecny w izoformie, gdy pasuje do niej dokładnie, bez niedopasowań.
+- Dimery i spinki oceniane uproszczoną metodą (patrz wyżej) i tylko dla części startera przyłączającej się do matrycy, bez ogona 5′.
+- Kalkulator PCR podaje wyliczenia z podanych stężeń, a nie protokół producenta. Czasy, temperatury i stężenia trzeba sprawdzić w instrukcji swojej polimerazy.
+- Panel sprawdza tylko swoje wnętrze: wspólną Ta, sklejenia między starterami i przyłączanie do transkryptów pozostałych genów z listy. Reszty transkryptomu to nie obejmuje. Gdy żadna para danego genu nie jest wolna od przyłączania do pozostałych, aplikacja bierze najlepszą i wypisuje to w tabeli.
+- Przed zamówieniem starterów warto zweryfikować je w Primer-BLAST.
+
+## Uruchomienie u siebie
+
+Potrzebny tylko R i pakiet `shiny`; reszta to base R.
+
+    Rscript -e 'install.packages("shiny")'
+    Rscript -e 'shiny::runApp(".", launch.browser=TRUE)'
+
+Sam silnik działa też bez aplikacji:
+
     Rscript run.R                  # przykładowa (losowa) sekwencja
     Rscript run.R moj_gen.fasta    # własny plik FASTA
     Rscript run.R NM_002046        # accession z NCBI (wymaga internetu)
-    Rscript run.R NM_002046 NM_001357943   # z testem specyficzności (baza: FASTA lub accession po przecinku)
+    Rscript run.R NM_002046 NM_001357943   # z testem specyficzności
 
 ## Testy
-    Rscript tests/test.R
-    Rscript tests/test_v04.R
-    Rscript tests/test_app.R
-    Rscript tests/test_v05.R             # eksony i izoformy, bez internetu (makieta NCBI)
-    Rscript tests/test_blast.R           # moduł BLAST, bez internetu (makieta NCBI)
+
+    Rscript tests/test.R                 # silnik: kandydaci, pary, specyficzność
+    Rscript tests/test_v04.R             # ogony, enzymy, analiza własnych starterów
+    Rscript tests/test_app.R             # logika serwera aplikacji
+    Rscript tests/test_v05.R             # eksony i izoformy (makieta NCBI)
+    Rscript tests/test_blast.R           # moduł BLAST (makieta + prawdziwa odpowiedź NCBI)
     Rscript tests/test_pcr.R             # kalkulator mieszaniny i cykli
     Rscript tests/test_diagnostyka.R     # wyjaśnianie, dlaczego nie znaleziono par
     Rscript tests/test_dimery.R          # rysunki dimerów i spinek
-    Rscript tests/test_panel.R           # panel wielu genów, bez internetu (makieta NCBI)
+    Rscript tests/test_panel.R           # panel wielu genów (makieta NCBI)
     Rscript tests/test_termodynamika.R   # Tm wobec niezależnego wzorca (Biopython)
-    Rscript tests/test_odpornosc.R       # dziwne dane wejściowe: żadne nie może wywalić aplikacji
+    Rscript tests/test_odpornosc.R       # 54 dziwne wejścia: żadne nie może wywalić aplikacji
     Rscript tests/test_teksty.R          # kompletność i spójność słownika
-    Rscript tests/test_ncbi_na_zywo.R    # sprawdza prawdziwy NCBI, wymaga internetu
+    Rscript tests/test_ncbi_na_zywo.R    # prawdziwy NCBI, wymaga internetu
 
 Zestawy offline uruchamiają się automatycznie na GitHubie przy każdej zmianie na `main`
-i przy każdym pull requeście (zakładka Actions). Test na żywym NCBI uruchamiamy ręcznie.
+i przy każdym pull requeście (zakładka Actions). Test na żywym NCBI uruchamiamy ręcznie,
+żeby nie obciążać ich serwerów.
 
 ## Dodawanie tekstów
 
 Każdy tekst widoczny dla użytkownika siedzi w `R/teksty.R` i ma od razu obie wersje językowe.
 Nowy tekst dodaje się jako jeden wpis (`pl` i `en`) i wywołuje przez `tlumacz("klucz")`.
-Test `tests/test_teksty.R` pilnuje, żeby żaden klucz nie został bez tłumaczenia
-i żeby wstawki `%s` / `%d` zgadzały się w obu wersjach.
-
-## Ograniczenia
-- Specyficzność sprawdzana tylko w podanej bazie (to nie BLAST na całym genomie).
-- Eksony i izoformy działają po podaniu numeru accession transkryptu (np. NM_002046); dla surowej sekwencji granice eksonów można wpisać ręcznie.
-- Starter jest uznany za obecny w izoformie, gdy pasuje do niej dokładnie (bez niedopasowań).
-- Stabilność końca 3′ to suma energii par sąsiednich zasad w ostatnich 5 zasadach, bez poprawek na końce i sole. Służy do porównywania starterów między sobą, a nie jako wartość bezwzględna.
-- Dimery i spinki oceniane uproszczoną metodą (ciągi komplementarnych zasad), nie termodynamicznie, i tylko dla części startera przyłączającej się do matrycy (bez ogona).
-- BLAST: trafienie liczy się jako miejsce startu, gdy dopasowanie obejmuje koniec 3′ startera i ma najwyżej 3 niedopasowania. Produkt musi też pomieścić oba startery w całości. Tabela BLAST nie podaje, gdzie leżą niedopasowania, więc ich rozmieszczenia przy końcu 3′ nie sprawdzamy — Primer-BLAST robi to dokładniej.
-- Publiczna kolejka BLAST w NCBI bywa wolna; pojedyncze zapytanie potrafi czekać kilkadziesiąt minut.
-- Kalkulator PCR podaje wyliczenia z podanych stężeń, a nie protokół producenta. Czasy, temperatury i stężenia trzeba sprawdzić w instrukcji swojej polimerazy.
-- Panel wielu genów sprawdza tylko swoje wnętrze: wspólną Ta, sklejenia między starterami i przyłączanie do transkryptów pozostałych genów z listy. Reszty transkryptomu to nie obejmuje — na to jest BLAST dla każdej pary osobno. Nie jest to też projektowanie multipleksu: panel zakłada, że każda para idzie do osobnej studzienki.
-- Gdy żadna para danego genu nie jest wolna od przyłączania do pozostałych genów panelu, aplikacja bierze najlepszą i wypisuje to w tabeli. Wtedy warto poszerzyć zakres długości produktu albo zaprojektować ten gen osobno.
-- Geny jednoeksonowe (np. `SOX2`, `JUN`) nie mają żadnej granicy eksonów, więc **nie da się** zaprojektować dla nich pary omijającej DNA genomowe — to ograniczenie biologii, nie narzędzia. Aplikacja mówi to wprost i podpowiada, co zrobić zamiast tego (DNaza + kontrola bez odwrotnej transkryptazy).
-- Wyniki przed zamówieniem starterów warto zweryfikować w Primer-BLAST.
+Test `tests/test_teksty.R` pilnuje, żeby żaden klucz nie został bez tłumaczenia, żeby wstawki
+`%s` / `%d` zgadzały się w obu wersjach i żeby w słowniku nie zostawały nieużywane klucze.
