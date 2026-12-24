@@ -776,6 +776,11 @@ server <- function(input, output, session) {
     z <- switch(input$zastosowanie, qpcr = c(70, 200), klon = c(100, 3000), c(70, 1000))
     updateNumericInput(session, "prod_min", value = z[1])
     updateNumericInput(session, "prod_max", value = z[2])
+    # Sens qPCR polega na mierzeniu RNA, a para bez granicy eksonów między starterami
+    # powiela także DNA genomowe zanieczyszczające próbkę. Wybór "qPCR" ma więc od razu
+    # ustawiać wymóg granicy; użytkownik może go zdjąć, bo pole zostaje do wyboru.
+    updateSelectInput(session, "exon_tryb",
+                      selected = if (identical(input$zastosowanie, "qpcr")) "miedzy" else "brak")
   }, ignoreInit = TRUE)
 
   warunki <- function() {
