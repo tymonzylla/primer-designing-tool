@@ -30,6 +30,19 @@ Projektowanie starterów PCR w R (base R + Shiny do aplikacji).
 - ograniczenie projektowania do regionu kodującego (CDS) z adnotacji rekordu, przydatne przy klonowaniu całej ramki odczytu,
 - izoformy (v0.5): pobranie wszystkich transkryptów RefSeq genu z NCBI, informacja, w ilu izoformach para daje produkt (i jakiej długości), oraz tryb „tylko pary dające produkt w każdej izoformie".
 
+## Skąd biorą się liczby
+
+Żeby dało się je sprawdzić, a nie tylko im wierzyć:
+
+- **Temperatura topnienia (Tm)** — model nearest-neighbor na ujednoliconych parametrach SantaLucia (1998), tych samych co w tablicy Allawi i SantaLucia (1997). Człony inicjacji: ΔH = +0,1 kcal/mol i ΔS = −2,8 cal/(mol·K) dla końca G·C, ΔH = +2,3 i ΔS = +4,1 dla końca A·T. Dla sekwencji samokomplementarnych poprawka symetrii ΔS = −1,4 i pełne stężenie nici zamiast C<sub>T</sub>/4. Poprawka na sól: ΔS + 0,368·(N−1)·ln[Na⁺] (SantaLucia 1998). Magnez i dNTP przeliczane na sód równoważny wzorem von Ahsena i wsp. (2001): [Na⁺]<sub>eq</sub> = [Na⁺] + 120·√([Mg²⁺] − [dNTP]).
+  **Sprawdzone niezależnie:** `tests/test_termodynamika.R` porównuje nasz wynik z Biopythonem (`Bio.SeqUtils.MeltingTemp.Tm_NN`, tablica `DNA_NN3`, poprawka na sól metodą 5) na 180 przypadkach — różnica wynosi 0,00000 °C. Wzorce leżą w `tests/dane/tm_referencyjne.csv`.
+  Uwaga: IDT i NEB liczą poprawkę na magnez nowszym wzorem Owczarzego i wsp. (2008). Różnica wobec naszej przy typowych warunkach PCR to średnio pół stopnia (zakres od −1,9 do +1,5 °C), więc drobne rozbieżności z ich kalkulatorami są oczekiwane.
+- **Ta (temperatura przyłączania)** — reguła kciuka: niższe z dwóch Tm minus 5 °C. To wartość wyjściowa do gradientu, a nie wynik pomiaru. Dla polimeraz korygujących producenci podają własną regułę i własny kalkulator Tm (NEB dla Q5 zaleca Tm + 3 °C) — aplikacja mówi o tym wprost po wybraniu takiej polimerazy.
+- **Stabilność końca 3′** — suma ΔG(37 °C) = ΔH − T·ΔS dla pięciu ostatnich par sąsiednich zasad, z tych samych tablic. Bez poprawek na końce i sól, bo służy do porównywania starterów między sobą, a nie do podawania wartości bezwzględnej.
+- **Dimery i spinki** — metoda uproszczona: najdłuższy ciąg komplementarnych zasad, osobno liczony dla ciągów obejmujących koniec 3′. **To nie jest obliczenie termodynamiczne** i nie zastąpi ΔG z pełnego modelu.
+- **Objętości w mieszaninie** — C₁V₁ = C₂V₂ dla składników podanych stężeniem końcowym, a V = ilość / stężenie wyjściowe dla podanych ilością (polimeraza w jednostkach, matryca w ng). Woda dopełnia do objętości reakcji.
+- **Czas wydłużania** — z długości produktu: 60 s/kpz dla Taq, 30 s/kpz dla polimeraz korygujących, zaokrąglane w górę do 5 s, nie krócej niż 15 s. Wartości orientacyjne; producenci podają własne.
+
 ## Skrypt
     Rscript run.R                  # przykładowa (losowa) sekwencja
     Rscript run.R moj_gen.fasta    # własny plik FASTA
@@ -46,6 +59,7 @@ Projektowanie starterów PCR w R (base R + Shiny do aplikacji).
     Rscript tests/test_diagnostyka.R     # wyjaśnianie, dlaczego nie znaleziono par
     Rscript tests/test_dimery.R          # rysunki dimerów i spinek
     Rscript tests/test_panel.R           # panel wielu genów, bez internetu (makieta NCBI)
+    Rscript tests/test_termodynamika.R   # Tm wobec niezależnego wzorca (Biopython)
     Rscript tests/test_odpornosc.R       # dziwne dane wejściowe: żadne nie może wywalić aplikacji
     Rscript tests/test_teksty.R          # kompletność i spójność słownika
     Rscript tests/test_ncbi_na_zywo.R    # sprawdza prawdziwy NCBI, wymaga internetu

@@ -51,6 +51,9 @@ jobs:
       - name: Testy panelu wielu genów
         run: Rscript tests/test_panel.R
 
+      - name: Testy termodynamiki (Tm wobec wzorca Biopythona)
+        run: Rscript tests/test_termodynamika.R
+
       - name: Testy odporności na dziwne dane
         run: Rscript tests/test_odpornosc.R
 

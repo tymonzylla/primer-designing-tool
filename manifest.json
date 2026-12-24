@@ -931,7 +931,7 @@
       "checksum": "a92ecc86bc8c8cd393a41563dbc2b43b"
     },
     "R/pcr.R": {
-      "checksum": "9ae35dd39a54e4205ff6ca0c637b3a39"
+      "checksum": "cf2b6977f4f7590cd5df8266b8e2fe03"
     },
     "R/primer_design.R": {
       "checksum": "e3f2e437e65831996fb272038212dc1b"
@@ -940,13 +940,13 @@
       "checksum": "54affd9ecfba851b01dc58b9bc261100"
     },
     "R/teksty.R": {
-      "checksum": "17fd37532cb9f6742c957ab8be809865"
+      "checksum": "0bdf006b635bb1db0056fc9a660bf9fd"
     },
     "README.md": {
-      "checksum": "90a55114aa91a8c123cc1097f05971b2"
+      "checksum": "7299ca079dda8bdf0839e8966fbf1050"
     },
     "app.R": {
-      "checksum": "2add150f12c25c234f7b8232cf614589"
+      "checksum": "a0fc8ef3eef2fd8ef1efe81ed98e3c08"
     },
     "data/przyklad.fasta": {
       "checksum": "56d8cd10752074111c7cb1f1f6c2fb96"
@@ -956,6 +956,9 @@
     },
     "tests/dane/blast_odpowiedz.txt": {
       "checksum": "6550e108af5ec5136422e555e134adef"
+    },
+    "tests/dane/tm_referencyjne.csv": {
+      "checksum": "74fd339583f8900978b2ec2c05ea6889"
     },
     "tests/test.R": {
       "checksum": "0246342794722f0d61fe0ebc25d830ac"
@@ -982,10 +985,13 @@
       "checksum": "0201ca608cafa61d8aa58c5c663aec59"
     },
     "tests/test_pcr.R": {
-      "checksum": "72e6e2b59bdf4d17b3f7dde0c191b268"
+      "checksum": "3455d6d332c09d5cb58b2f7e5fa142fd"
     },
     "tests/test_teksty.R": {
       "checksum": "7d10d49d5622919eb9edf8458df0825f"
+    },
+    "tests/test_termodynamika.R": {
+      "checksum": "b3ff27a3e10aeba4979a21c7f042e3d7"
     },
     "tests/test_v04.R": {
       "checksum": "13b9873458f062278870625ae8b8d81d"

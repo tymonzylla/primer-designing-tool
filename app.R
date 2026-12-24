@@ -102,6 +102,7 @@ a.kopiuj:hover{border-color:var(--tusz);background:#f3f7f9}
    Wartość break-word, a nie anywhere: ta druga pozwala przeglądarce ścisnąć kolumnę
    do jednego znaku i łamie wtedy nawet krótkie nazwy w rodzaju Hprt1. */
 .tab td{overflow-wrap:break-word}
+.tab tr.razem td{border-top:2px solid var(--linia);border-bottom:0}
 .sprawdz-karta{margin-bottom:14px}
 .por-wrap{overflow-x:auto;margin-top:14px}
 .por{border-collapse:collapse;width:100%;font-size:13px;background:var(--biel);border:1px solid var(--linia);border-radius:8px}
@@ -936,7 +937,16 @@ server <- function(input, output, session) {
         tags$table(class = "tab",
           tags$thead(tags$tr(tags$th(tlumacz("ui_skladnik")), tags$th(tlumacz("ui_na_1_reakcje")),
                              tags$th(tlumacz("ui_na_mieszanine")))),
-          tags$tbody(wiersze)),
+          tags$tbody(wiersze,
+            tags$tr(class = "razem",
+              tags$td(tags$b(tlumacz("ui_razem"))),
+              tags$td(tags$b(liczby(m$v_reakcji))),
+              tags$td(tags$b(liczby(m$razem_mieszaniny)))))),
+        # najważniejsza liczba przy stole: ile wspólnej mieszaniny trafia do jednej probówki
+        div(class = "uwaga", if (length(m$osobno))
+          tlumacz("ui_na_probowke", liczby(m$na_probowke),
+                  paste(sprintf("%s %s \u00b5l", m$osobno, liczby(m$osobno_v)), collapse = ", "))
+          else tlumacz("ui_na_probowke_bez", liczby(m$na_probowke))),
         if (length(m$osobno))
           div(class = "opis", tlumacz("ui_osobno", paste(m$osobno, collapse = ", "))),
         div(class = "przyciski",
@@ -945,7 +955,13 @@ server <- function(input, output, session) {
                                          m$n_reakcji, m$v_reakcji, m$zapas_proc),
               sprintf("%s: %s ul na reakcje, %s ul na mieszanine", m$tabela$nazwa,
                       liczby(m$tabela$objetosc),
-                      ifelse(m$tabela$nazwa %in% m$osobno, "-", liczby(m$tabela$na_mieszanine)))),
+                      ifelse(m$tabela$nazwa %in% m$osobno, "-", liczby(m$tabela$na_mieszanine))),
+              sprintf("%s: %s ul / %s ul", tlumacz("ui_razem"),
+                      liczby(m$v_reakcji), liczby(m$razem_mieszaniny)),
+              if (length(m$osobno))
+                tlumacz("ui_na_probowke", liczby(m$na_probowke),
+                        paste(sprintf("%s %s ul", m$osobno, liczby(m$osobno_v)), collapse = ", "))
+              else tlumacz("ui_na_probowke_bez", liczby(m$na_probowke))),
               collapse = "\n")))),
 
       div(class = "mapa",
@@ -963,6 +979,9 @@ server <- function(input, output, session) {
             tags$td(k$prog$czas[i]), tags$td(k$prog$cykle[i]))))),
         div(class = "opis", tlumacz("ui_czas_programu",
                                     round(k$czas))),
+        # Ta liczymy regułą kciuka dla Taq; producenci polimeraz korygujących mają własną
+        if (identical(input$polimeraza, "korekta"))
+          div(class = "uwaga", tlumacz("ui_prog_korekta")),
         div(class = "uwaga zle", tags$b(tlumacz("ui_nie_protokol")),
             tlumacz("ui_nie_protokol2"),
             tlumacz("ui_nie_protokol3"))))

@@ -33,7 +33,8 @@ mieszanina <- function(skladniki = domyslne_skladniki(), v_reakcji = 25, n_reakc
   if (!all(c("nazwa", "tryb", "wyjsciowe", "koncowe") %in% names(skladniki)))
     stop(tlumacz("blad_kolumny_skladnikow"))
   if (!is.finite(v_reakcji) || v_reakcji <= 0) stop(tlumacz("blad_objetosc_dodatnia"))
-  if (!is.finite(n_reakcji) || n_reakcji < 1) stop(tlumacz("blad_liczba_reakcji"))
+  if (!is.finite(n_reakcji) || n_reakcji < 1 || n_reakcji != round(n_reakcji))
+    stop(tlumacz("blad_liczba_reakcji"))
   if (!is.finite(zapas_proc) || zapas_proc < 0) stop(tlumacz("blad_zapas_ujemny"))
   if (any(!is.finite(skladniki$wyjsciowe)) || any(!is.finite(skladniki$koncowe)))
     stop(tlumacz("blad_stezenia_liczby"))
@@ -55,10 +56,16 @@ mieszanina <- function(skladniki = domyslne_skladniki(), v_reakcji = 25, n_reakc
     data.frame(nazwa = d$nazwa, objetosc = d$objetosc, stringsAsFactors = FALSE),
     data.frame(nazwa = tlumacz("skl_woda"), objetosc = woda, stringsAsFactors = FALSE))
   wynik$na_mieszanine <- wynik$objetosc * mnoznik
+  # Składniki dodawane osobno (zwykle matryca) nie wchodzą do wspólnej mieszaniny, ale zajmują
+  # miejsce w reakcji. Przy stole potrzebna jest właśnie ta liczba: ile mieszaniny wlać do probówki.
+  czy_osobno <- if (is.null(d$osobno)) rep(FALSE, nrow(d)) else isTRUE_wek(d$osobno)
+  v_osobno <- sum(d$objetosc[czy_osobno])
+  na_probowke <- v_reakcji - v_osobno
   list(tabela = wynik, suma_skladnikow = suma, woda = woda, v_reakcji = v_reakcji,
        mnoznik = mnoznik, n_reakcji = n_reakcji, zapas_proc = zapas_proc,
        za_duzo = woda < -1e-9,
-       osobno = if (is.null(d$osobno)) character(0) else d$nazwa[isTRUE_wek(d$osobno)])
+       na_probowke = na_probowke, razem_mieszaniny = na_probowke * mnoznik,
+       osobno = d$nazwa[czy_osobno], osobno_v = d$objetosc[czy_osobno])
 }
 
 # Typy polimeraz: temperatura denaturacji i szybkość wydłużania (sekundy na 1000 pz).

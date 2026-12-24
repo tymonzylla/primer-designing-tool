@@ -114,6 +114,21 @@ testServer(server, {
   stopifnot(grepl("Mieszanina reakcyjna", h), grepl("Program cykli", h),
             grepl("wyliczenia, nie protokół producenta", h), grepl("22.00", h),
             grepl("Matryca DNA", h), grepl("reakcję", h))      # polskie znaki nieuszkodzone
+  # ile mieszaniny trafia do probówki: to najważniejsza liczba przy stole
+  ustaw(session, v_reakcji = 25, n_reakcji = 8, zapas_proc = 10)
+  m <- kalkulacja()$m
+  stopifnot(abs(m$na_probowke - 23) < 1e-9,                     # 25 µl reakcji minus 2 µl matrycy
+            abs(m$razem_mieszaniny - 23 * 8.8) < 1e-9,
+            abs(m$na_probowke + sum(m$osobno_v) - m$v_reakcji) < 1e-9)
+  h <- html(output$kalkulator)
+  stopifnot(grepl("Razem", h), grepl("23.00", h), grepl("202.40", h),
+            grepl("Do każdej probówki", h))
+  # polimeraza korygująca: ostrzeżenie o innej regule na Ta
+  ustaw(session, polimeraza = "korekta")
+  stopifnot(grepl("Q5", html(output$kalkulator)))
+  ustaw(session, polimeraza = "taq")
+  stopifnot(!grepl("Q5", html(output$kalkulator)))
+
   # pole "weź z wybranej pary" zaznaczone, ale pary jeszcze nie ma: pola do ręcznego wpisania
   # są wtedy ukryte, więc aplikacja musi powiedzieć wprost, skąd wzięła liczby
   ustaw(session, pcr_z_pary = TRUE)
