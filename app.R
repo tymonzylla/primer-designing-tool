@@ -1,4 +1,4 @@
-# Aplikacja Shiny v0.7. Uruchom z folderu projektu: Rscript -e 'shiny::runApp(".", launch.browser=TRUE)'
+# Aplikacja Shiny v1.0. Uruchom z folderu projektu: Rscript -e 'shiny::runApp(".", launch.browser=TRUE)'
 # Serwery często mają język bez UTF-8, wtedy polskie znaki wyświetlają się jako <U+017A>. Wymuszamy UTF-8.
 # UWAGA: nie używaj polskich liter w NAZWACH argumentów (c("Zażółć" = 1)), bo przy takim języku się psują;
 # etykiety zapisuj jako wartości: setNames(c("a", "b"), c("Zażółć", "Gęślą")).
@@ -17,6 +17,7 @@ source("R/narzedzia.R")
 source("R/anotacje.R")
 source("R/blast.R")
 source("R/pcr.R")
+source("R/panel.R")
 
 styl <- "
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap');
@@ -36,14 +37,21 @@ summary{display:list-item;cursor:pointer;margin:8px 0 14px;font-weight:600}
 .panel .shiny-input-container{width:100%!important}
 .dwa label{font-size:13px}
 .btn-glowny{width:100%;background:var(--tusz);color:#fff;border:0;padding:12px;font-weight:600;margin-top:6px}
-#zakladka .shiny-options-group{display:flex}
+/* Zakładki w siatce 2 kolumn: w panelu szerokim na 340 px cztery nazwy nie zmieszczą się w rzędzie,
+   a siatka przyjmie też kolejne zakładki bez przebudowy. Przerwy 1 px na tle linii robią kreski. */
+#zakladka .shiny-options-group{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--linia)}
 #zakladka{border:1px solid var(--linia);border-radius:6px;overflow:hidden;margin-bottom:16px}
-#zakladka .radio-inline{flex:1;margin:0!important;padding:0!important;text-align:center;position:relative}
+#zakladka .radio-inline{margin:0!important;padding:0!important;text-align:center;position:relative}
 #zakladka input{position:absolute;opacity:0}
-#zakladka .radio-inline span{display:block;padding:9px 3px;cursor:pointer;font-weight:600;font-size:13px;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#zakladka .radio-inline span{display:block;padding:9px 6px;cursor:pointer;font-weight:600;font-size:13px;
+  background:var(--biel);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #zakladka input:checked + span{background:var(--tusz);color:#fff}
 .przyklad{padding:0;margin:-8px 0 14px;font-size:13px}
+/* Ekran startowy: zamiast pustego miejsca kilka gotowych wejść do wypróbowania */
+.start-chipy{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.start-chipy a{border:1px solid var(--linia);border-radius:16px;padding:6px 14px;font-size:13px;
+  background:var(--biel);color:var(--tusz);text-decoration:none;cursor:pointer}
+.start-chipy a:hover{border-color:var(--tusz);background:#f3f7f9}
 .mapa{margin-bottom:20px}.mapa svg{width:100%;height:auto}
 /* Na wąskim ekranie mapka ściśnięta do szerokości telefonu ma nieczytelne podpisy,
    więc zamiast skalować ją w dół, pozwalamy przesuwać ją palcem. */
@@ -147,13 +155,13 @@ ui <- function(request) {
                toupper(j)))),
       h1(tlumacz("ui_tytul")),
       radioButtons("zakladka", NULL, inline = TRUE,
-                   choices = setNames(c("projekt", "sprawdz", "mieszanina"),
-                                      c(tlumacz("ui_zakl_projektuj"), tlumacz("ui_zakl_sprawdz"), tlumacz("ui_zakl_mieszanina")))),
+                   choices = setNames(c("projekt", "sprawdz", "mieszanina", "panel"),
+                                      c(tlumacz("ui_zakl_projektuj"), tlumacz("ui_zakl_sprawdz"),
+                                        tlumacz("ui_zakl_mieszanina"), tlumacz("ui_zakl_panel")))),
 
       conditionalPanel("input.zakladka == 'projekt'",
         textAreaInput("wejscie", tlumacz("ui_wejscie"), rows = 6,
                       width = "100%", placeholder = tlumacz("ui_wejscie_ph")),
-        actionLink("przyklad", tlumacz("ui_przyklad"), class = "przyklad"),
         selectInput("zastosowanie", tlumacz("ui_zastosowanie"), width = "100%",
                     choices = setNames(c("pcr", "qpcr", "klon"),
                                        c(tlumacz("ui_pcr_std"), tlumacz("ui_pcr_qpcr"),
@@ -213,6 +221,17 @@ ui <- function(request) {
         textInput("chk_f", tlumacz("ui_chk_f"), width = "100%"),
         textInput("chk_r", tlumacz("ui_chk_r"), width = "100%")),
 
+      conditionalPanel("input.zakladka == 'panel'",
+        textAreaInput("panel_geny", tlumacz("ui_panel_geny"), rows = 5,
+                      width = "100%", placeholder = tlumacz("ui_panel_geny_ph")),
+        actionLink("panel_przyklad", tlumacz("ui_panel_przyklad"), class = "przyklad"),
+        div(class = "dwa",
+          liczba("panel_prod_min", tlumacz("ui_prod_min"), 70),
+          liczba("panel_prod_max", tlumacz("ui_prod_max"), 250),
+          liczba("panel_rozrzut", tlumacz("ui_panel_rozrzut"), 2)),
+        checkboxInput("panel_qpcr", tlumacz("ui_panel_qpcr"), TRUE),
+        div(class = "opis", tlumacz("ui_panel_opis", PANEL_MAKS_GENOW))),
+
       conditionalPanel("input.zakladka == 'mieszanina'",
         div(class = "dwa",
           liczba("v_reakcji", tlumacz("ui_v_reakcji"), 25),
@@ -239,12 +258,15 @@ ui <- function(request) {
       conditionalPanel("input.zakladka == 'projekt'",
         actionButton("start", tlumacz("ui_btn_projektuj"), class = "btn-glowny")),
       conditionalPanel("input.zakladka == 'sprawdz'",
-        actionButton("sprawdz", tlumacz("ui_btn_sprawdz"), class = "btn-glowny"))),
+        actionButton("sprawdz", tlumacz("ui_btn_sprawdz"), class = "btn-glowny")),
+      conditionalPanel("input.zakladka == 'panel'",
+        actionButton("panel_start", tlumacz("ui_btn_panel"), class = "btn-glowny"))),
 
     div(
       conditionalPanel("input.zakladka == 'projekt'", uiOutput("wyniki")),
       conditionalPanel("input.zakladka == 'sprawdz'", uiOutput("sprawdzenie")),
       conditionalPanel("input.zakladka == 'mieszanina'", uiOutput("kalkulator")),
+      conditionalPanel("input.zakladka == 'panel'", uiOutput("panel_wynik")),
       div(class = "ograniczenia",
         tags$b(tlumacz("ui_ogr_naglowek")),
         tlumacz("ui_ogr_1"),
@@ -263,11 +285,13 @@ zakres <- function(x, nazwa) {
 
 # Wejściem może być nazwa genu, numer accession albo sama sekwencja.
 # Dla nazwy genu szukamy go w NCBI i bierzemy jego transkrypt RefSeq.
-transkrypt_z_wejscia <- function(wej) {
+# maks: ile rekordów genu pobrać. W panelu bierzemy mniej, bo genów jest wiele,
+# a interesuje nas tylko transkrypt wiodący.
+transkrypt_z_wejscia <- function(wej, maks = 25) {
   if (!wyglada_na_gen(wej)) return(list(tr = wczytaj_transkrypt(wej), gen = NULL, rekordy = list()))
   gen <- szukaj_genu(wej, "9606")
   if (is.null(gen)) stop(tlumacz("ui_blad_brak_genu", wej))
-  rekordy <- pobierz_izoformy(gen$geneid)
+  rekordy <- pobierz_izoformy(gen$geneid, maks)
   tr <- wybierz_transkrypt(rekordy)
   if (is.null(tr)) stop(tlumacz("ui_blad_brak_transkryptu", gen$nazwa))
   list(tr = tr, gen = gen, rekordy = rekordy)
@@ -474,29 +498,40 @@ opis_izo <- function(x, pelny = FALSE) {
                 tlumacz("ui_izo_produkt_w", x$izo_ile, x$izo_razem))
   if (!pelny) return(glowny)
   kawalki <- strsplit(x$izo_opis, "; ", fixed = TRUE)[[1]]
-  d <- data.frame(Transkrypt = sub(": .*$", "", kawalki), Produkt = sub("^.*?: ", "", kawalki))
+  d <- setNames(data.frame(sub(": .*$", "", kawalki), sub("^.*?: ", "", kawalki)),
+                c(tlumacz("ui_kol_transkrypt"), tlumacz("ui_kol_produkt")))
   tagList(glowny, tabela_html(d))
 }
 
 # Sortowalna tabela porównawcza wszystkich par; kliknięcie nagłówka sortuje, kliknięcie wiersza wybiera parę
+# Tm i GC obu starterów trzymamy w jednej kolumnie ("60.0 / 59.8"). Osobne kolumny rozpychały
+# tabelę poza kartę, a różnicę Tm i tak pokazuje osobna kolumna ΔTm.
 tabela_porownawcza <- function(w, zl = integer(0)) {
+  kolumna <- function(etykieta, tresc, sortuj_po = tresc, seq = FALSE)
+    list(etykieta = etykieta, tresc = tresc, sortuj_po = sortuj_po, seq = seq)
   kol <- list(
-    list(tlumacz("ui_kol_para"), function(x, i) i), list(tlumacz("ui_produkt_kol"), function(x, i) x$produkt_calk),
-    list("Forward", function(x, i) x$forward_pelny), list("Reverse", function(x, i) x$reverse_pelny),
-    list("Tm F", function(x, i) x$tm_f), list("Tm R", function(x, i) x$tm_r),
-    list("ΔTm", function(x, i) round(abs(x$tm_f - x$tm_r), 1)),
-    list("GC F (%)", function(x, i) x$gc_f), list("GC R (%)", function(x, i) x$gc_r),
-    list("Ta", function(x, i) x$ta))
-  if (length(zl)) kol <- c(kol, list(list(tlumacz("ui_granice"),
+    kolumna(tlumacz("ui_kol_para"), function(x, i) i),
+    kolumna(tlumacz("ui_produkt_kol"), function(x, i) x$produkt_calk),
+    kolumna("Forward", function(x, i) x$forward_pelny, seq = TRUE),
+    kolumna("Reverse", function(x, i) x$reverse_pelny, seq = TRUE),
+    kolumna(tlumacz("ui_kol_tm_fr"), function(x, i) sprintf("%.1f / %.1f", x$tm_f, x$tm_r),
+            function(x, i) x$tm_f),
+    kolumna("ΔTm", function(x, i) round(abs(x$tm_f - x$tm_r), 1)),
+    kolumna(tlumacz("ui_kol_gc_fr"), function(x, i) sprintf("%.0f / %.0f", x$gc_f, x$gc_r),
+            function(x, i) x$gc_f),
+    kolumna("Ta", function(x, i) x$ta))
+  if (length(zl)) kol <- c(kol, list(kolumna(tlumacz("ui_granice"),
     function(x, i) sum(zl >= x$start_f & zl < x$koniec_r))))
-  if (!is.null(w$izo_ile)) kol <- c(kol, list(list(tlumacz("ui_kol_izoformy"), function(x, i) sprintf("%d/%d", x$izo_ile, x$izo_razem))))
-  if (!is.null(w$uboczne)) kol <- c(kol, list(list(tlumacz("ui_kol_uboczne"), function(x, i) x$uboczne)))
-  naglowek <- tags$tr(lapply(kol, function(k) tags$th(k[[1]], onclick = "sortuj(this)")))
+  if (!is.null(w$izo_ile)) kol <- c(kol, list(kolumna(tlumacz("ui_kol_izoformy"),
+    function(x, i) sprintf("%d/%d", x$izo_ile, x$izo_razem), function(x, i) x$izo_ile)))
+  if (!is.null(w$uboczne)) kol <- c(kol, list(kolumna(tlumacz("ui_kol_uboczne"), function(x, i) x$uboczne)))
+  naglowek <- tags$tr(lapply(kol, function(k) tags$th(k$etykieta, onclick = "sortuj(this)")))
   wiersze <- lapply(seq_len(nrow(w)), function(i) {
     x <- w[i, ]
     tags$tr(`data-para` = i, class = if (i == 1) "wybrana" else NULL, onclick = sprintf("wybierz(%d)", i),
-      lapply(kol, function(k) { v <- k[[2]](x, i)
-        tags$td(`data-v` = as.character(v), class = if (is.character(v)) "seq" else NULL, as.character(v)) }))
+      lapply(kol, function(k)
+        tags$td(`data-v` = as.character(k$sortuj_po(x, i)), class = if (k$seq) "seq" else NULL,
+                as.character(k$tresc(x, i)))))
   })
   div(class = "por-wrap", tags$table(class = "por", tags$thead(naglowek), tags$tbody(wiersze)))
 }
@@ -515,7 +550,13 @@ server <- function(input, output, session) {
   jez_sesji <- jezyk_ustaw(parseQueryString(isolate(session$clientData$url_search))$lang)
   J <- function() jezyk_ustaw(jez_sesji)
 
-  observeEvent(input$przyklad, updateTextAreaInput(session, "wejscie", value = "NM_002046"))
+  # Przykłady z ekranu startowego wpisują wejście do pola, resztę robi zwykły przycisk.
+  observeEvent(input$pr_gapdh, updateTextAreaInput(session, "wejscie", value = "GAPDH"))
+  observeEvent(input$pr_tp53, updateTextAreaInput(session, "wejscie", value = "TP53"))
+  observeEvent(input$pr_losowa, updateTextAreaInput(session, "wejscie",
+    value = paste(readLines("data/przyklad.fasta", warn = FALSE)[-1], collapse = "")))
+  observeEvent(input$panel_przyklad,
+    updateTextAreaInput(session, "panel_geny", value = "GAPDH\nACTB\nTBP"))
   observeEvent(input$zastosowanie, {
     z <- switch(input$zastosowanie, qpcr = c(70, 200), klon = c(100, 3000), c(70, 1000))
     updateNumericInput(session, "prod_min", value = z[1])
@@ -702,8 +743,13 @@ server <- function(input, output, session) {
 
   output$wyniki <- renderUI({
     J()
-    if (input$start == 0) return(div(class = "panel",
-      tlumacz("ui_pusto_projekt")))
+    if (input$start == 0) return(div(class = "karta",
+      tags$b(tlumacz("ui_start_naglowek")),
+      div(class = "uwaga", tlumacz("ui_start_opis")),
+      div(class = "start-chipy",
+        actionLink("pr_gapdh", tlumacz("ui_start_gapdh")),
+        actionLink("pr_tp53", tlumacz("ui_start_tp53")),
+        actionLink("pr_losowa", tlumacz("ui_start_losowa")))))
     r <- wynik()
     if (!is.null(r$blad)) return(div(class = "panel zle", r$blad))
     if (!nrow(r$w)) return(div(class = "panel", div(class = "uwaga zle", r$uwaga), lejek(r$diag)))
@@ -921,10 +967,12 @@ server <- function(input, output, session) {
         zle_dimer <- a$dimer >= 8 || a$dimer3 >= 4
         traf <- if (!r$ma_szablon) NULL else if (!nrow(s$traf)) div(class = "uwaga zle",
           tlumacz("ui_brak_miejsca"))
-        else tabela_html(data.frame(
-          Pozycja = sprintf("%d–%d", s$traf$poz, s$traf$poz + a$dl - 1L)[seq_len(min(8, nrow(s$traf)))],
-          Orientacja = ifelse(s$traf$nic == "+", tlumacz("ui_jak_forward"), tlumacz("ui_jak_reverse"))[seq_len(min(8, nrow(s$traf)))],
-          Niedopasowania = s$traf$niedop[seq_len(min(8, nrow(s$traf)))], check.names = FALSE))
+        else { ile <- seq_len(min(8, nrow(s$traf)))
+          tabela_html(setNames(data.frame(
+            sprintf("%d–%d", s$traf$poz, s$traf$poz + a$dl - 1L)[ile],
+            ifelse(s$traf$nic == "+", tlumacz("ui_jak_forward"), tlumacz("ui_jak_reverse"))[ile],
+            s$traf$niedop[ile]),
+            c(tlumacz("ui_kol_pozycja"), tlumacz("ui_kol_orientacja"), tlumacz("ui_niedopasowania")))) }
         div(class = "karta sprawdz-karta",
           div(class = "gora", tags$b(s$nazwa), span(sprintf("%d nt", a$dl))),
           div(class = "seq", paste0("5'-", a$seq, "-3'")),
@@ -961,6 +1009,107 @@ server <- function(input, output, session) {
           })
       },
       blast_ui(blast(), zegar_teraz(), "sprawdz"))
+  })
+
+  # --- panel wielu genów
+  # Każdy gen to osobne zapytanie do NCBI i osobne projektowanie; dopiero potem wybieramy
+  # po jednej parze tak, żeby cały zestaw dał się puścić razem.
+  panel_dane <- eventReactive(input$panel_start, {
+    J()
+    tryCatch({
+      lista <- parsuj_liste_genow(input$panel_geny)
+      if (!length(lista)) stop(tlumacz("ui_panel_blad_pusto"))
+      if (length(lista) > PANEL_MAKS_GENOW) stop(tlumacz("ui_panel_blad_za_duzo", PANEL_MAKS_GENOW))
+      prod <- c(input$panel_prod_min, input$panel_prod_max)
+      if (anyNA(prod)) stop(tlumacz("ui_blad_param"))
+      p <- warunki()
+      geny <- list(); bledy <- list()
+      withProgress(message = tlumacz("ui_panel_szukam"), value = 0, {
+        for (nazwa in lista) {
+          incProgress(1 / length(lista), detail = nazwa)
+          res <- tryCatch({
+            z <- transkrypt_z_wejscia(normalizuj_wejscie(nazwa), maks = 8)
+            tr <- z$tr
+            if (isTRUE(input$panel_qpcr) && !length(tr$zlacza))
+              stop(tlumacz("ui_panel_bez_granic"), call. = FALSE)
+            uwaga <- tlumacz("ui_brak_par")
+            w <- withCallingHandlers(
+              do.call(zaprojektuj_startery, c(list(tr$seq),
+                list(produkt = prod, ile = 15, zlacza = tr$zlacza,
+                     exon_tryb = if (isTRUE(input$panel_qpcr)) "miedzy" else "brak"), p)),
+              message = function(m) { uwaga <<- trimws(conditionMessage(m)); invokeRestart("muffleMessage") })
+            if (!nrow(w)) stop(uwaga, call. = FALSE)
+            list(gen = if (!is.null(z$gen)) z$gen$nazwa else nazwa,
+                 transkrypt = if (is.na(tr$nazwa)) nazwa else tr$nazwa, pary = w)
+          }, error = function(e) {
+            tekst <- conditionMessage(e)
+            if (grepl("cannot open", tekst)) tekst <- tlumacz("ui_blad_ncbi")
+            structure(list(powod = tekst), class = "blad_genu")
+          })
+          if (inherits(res, "blad_genu"))
+            bledy[[length(bledy) + 1L]] <- data.frame(gen = nazwa, powod = res$powod,
+                                                      stringsAsFactors = FALSE)
+          else geny[[length(geny) + 1L]] <- res
+        }
+      })
+      if (!length(geny)) stop(tlumacz("ui_panel_nic"))
+      r <- zbuduj_panel(geny, input$panel_rozrzut)
+      r$pominiete <- rbind(r$pominiete, do.call(rbind, bledy))
+      r$razem <- length(lista)
+      r
+    }, error = function(e) {
+      tekst <- conditionMessage(e)
+      if (grepl("cannot open", tekst)) tekst <- tlumacz("ui_blad_ncbi")
+      list(blad = tekst)
+    })
+  })
+
+  output$panel_wynik <- renderUI({
+    J()
+    if (input$panel_start == 0) return(div(class = "panel", tlumacz("ui_panel_pusto")))
+    r <- panel_dane()
+    if (!is.null(r$blad)) return(div(class = "panel zle", r$blad))
+    pominiete <- if (nrow(r$pominiete)) div(class = "mapa",
+      tags$b(tlumacz("ui_panel_pominiete")),
+      tabela_html(setNames(r$pominiete,
+                           c(tlumacz("ui_panel_kol_gen"), tlumacz("ui_panel_powod")))))
+    if (is.null(r$wybrane))
+      return(tagList(div(class = "panel zle", tlumacz("ui_panel_nic")), pominiete))
+    w <- r$wybrane
+    tagList(
+      div(class = "mapa",
+        tags$b(tlumacz("ui_panel_naglowek")),
+        div(class = "uwaga ok", tlumacz("ui_panel_podsumowanie", nrow(w), r$razem, r$ta, r$rozrzut)),
+        if (r$zmienione > 0) div(class = "opis", tlumacz("ui_panel_zmienione", r$zmienione)),
+        div(class = "por-wrap", tabela_html(setNames(
+          data.frame(w$gen, w$transkrypt, w$produkt_pz, w$forward, w$reverse,
+                     sprintf("%.1f / %.1f", w$tm_f, w$tm_r), w$ta, stringsAsFactors = FALSE),
+          c(tlumacz("ui_panel_kol_gen"), tlumacz("ui_kol_transkrypt"), tlumacz("ui_produkt_kol"),
+            "Forward", "Reverse", tlumacz("ui_kol_tm_fr"), "Ta")))),
+        div(class = "przyciski", downloadButton("panel_csv", tlumacz("ui_panel_pobierz")))),
+      div(class = "mapa",
+        if (!nrow(r$kolizje)) div(class = "uwaga ok", tlumacz("ui_panel_brak_kolizji"))
+        else tagList(
+          div(class = "uwaga zle", tlumacz("ui_panel_sa_kolizje", nrow(r$kolizje))),
+          tabela_html(setNames(data.frame(
+            sprintf("%s %s + %s %s", r$kolizje$gen_a, r$kolizje$starter_a,
+                    r$kolizje$gen_b, r$kolizje$starter_b),
+            r$kolizje$ciag, r$kolizje$koniec3, stringsAsFactors = FALSE),
+            c(tlumacz("ui_kol_startery"), tlumacz("ui_panel_kol_ciag"),
+              tlumacz("ui_panel_kol_koniec3"))))),
+        div(class = "opis", tlumacz("ui_panel_uwaga"))),
+      pominiete)
+  })
+
+  output$panel_csv <- downloadHandler("panel.csv", function(plik) {
+    w <- panel_dane()$wybrane
+    seqs <- as.vector(rbind(w$forward, w$reverse))
+    write.csv(data.frame(
+      nazwa = paste0(rep(w$gen, each = 2), c("_F", "_R")),
+      sekwencja_5_3 = seqs, dlugosc_nt = nchar(seqs),
+      tm_C = as.vector(rbind(w$tm_f, w$tm_r)),
+      produkt_pz = rep(w$produkt_pz, each = 2),
+      ta_C = rep(w$ta, each = 2)), plik, row.names = FALSE)
   })
 }
 

@@ -48,5 +48,8 @@ jobs:
       - name: Testy dimerów i spinek
         run: Rscript tests/test_dimery.R
 
+      - name: Testy panelu wielu genów
+        run: Rscript tests/test_panel.R
+
       - name: Testy słownika (polski i angielski)
         run: Rscript tests/test_teksty.R

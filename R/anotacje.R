@@ -8,9 +8,14 @@ RE_GENOMOWE <- "^(NC|NT|NW|NZ|NG|AC)_"
 
 # Jedyne miejsce w tym pliku, które łączy się z internetem (testy podmieniają tę funkcję).
 # NCBI pozwala na 3 zapytania na sekundę bez klucza API, stąd krótka przerwa.
+# NCBI bywa chwilowo przeciążone albo przycina przy serii zapytań (panel pyta o każdy gen osobno),
+# więc jedno potknięcie nie powinno od razu wywracać całej operacji.
 pobierz_tekst <- function(url) {
   Sys.sleep(0.35)
-  readLines(url, warn = FALSE)
+  tryCatch(readLines(url, warn = FALSE), error = function(e) {
+    Sys.sleep(1.5)
+    readLines(url, warn = FALSE)
+  })
 }
 
 url_gb <- function(id)
@@ -205,13 +210,17 @@ sekwencje_izoform <- function(tr, inne) {
   s[!duplicated(nazwy)]
 }
 
+# Nagłówki składamy przez setNames, a nie jako nazwy argumentów: nazwa argumentu staje się
+# symbolem w kodowaniu systemu, więc polskie litery psują się przy języku bez UTF-8 (patrz UWAGA w app.R).
 tabela_izoform <- function(tr, inne) {
   wszystkie <- c(list(tr), inne)
   wszystkie <- wszystkie[!duplicated(vapply(wszystkie, function(x) x$nazwa, ""))]
-  data.frame(
-    Transkrypt = vapply(wszystkie, function(x) x$nazwa, ""),
-    Opis = vapply(wszystkie, function(x) sub("^[A-Z][a-z]+ [a-z]+ ", "", x$opis), ""),
-    "Długość (pz)" = vapply(wszystkie, function(x) nchar(x$seq), 0L),
-    Eksony = vapply(wszystkie, function(x) if (nrow(x$exony)) nrow(x$exony) else NA_integer_, 0L),
-    check.names = FALSE, stringsAsFactors = FALSE)
+  d <- data.frame(
+    transkrypt = vapply(wszystkie, function(x) x$nazwa, ""),
+    opis = vapply(wszystkie, function(x) sub("^[A-Z][a-z]+ [a-z]+ ", "", x$opis), ""),
+    dlugosc = vapply(wszystkie, function(x) nchar(x$seq), 0L),
+    eksony = vapply(wszystkie, function(x) if (nrow(x$exony)) nrow(x$exony) else NA_integer_, 0L),
+    stringsAsFactors = FALSE)
+  setNames(d, c(tlumacz("ui_kol_transkrypt"), tlumacz("ui_kol_opis"),
+                tlumacz("ui_dlugosc_pz"), tlumacz("ui_kol_eksony")))
 }

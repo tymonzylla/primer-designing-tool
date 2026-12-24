@@ -1,0 +1,198 @@
+# Uruchom z głównego folderu:  Rscript tests/test_panel.R
+# Panel wielu genów: wybór wspólnej Ta, omijanie sklejeń między genami i cała zakładka.
+# Bez internetu — rekordy GenBank budujemy sami, a pobieranie podmieniamy makietą.
+suppressMessages(library(shiny))
+source("R/teksty.R"); source("R/primer_design.R"); source("R/specificity.R")
+source("R/narzedzia.R"); source("R/anotacje.R"); source("R/panel.R")
+html <- function(x) paste(as.character(x), collapse = "")
+blad <- function(kod) tryCatch({ kod; "" }, error = function(e) conditionMessage(e))
+
+# --- 1. lista genów z pola tekstowego ------------------------------------------------
+stopifnot(identical(parsuj_liste_genow("GAPDH\nACTB"), c("GAPDH", "ACTB")),
+          identical(parsuj_liste_genow(" GAPDH , ACTB ;TBP "), c("GAPDH", "ACTB", "TBP")),
+          identical(parsuj_liste_genow("GAPDH\n\nGAPDH\n"), "GAPDH"),     # bez powtórzeń
+          length(parsuj_liste_genow("   ")) == 0, length(parsuj_liste_genow("")) == 0)
+
+# --- 2. Ta pary i ocena sklejeń ------------------------------------------------------
+stopifnot(ta_pary(60, 58) == 53, ta_pary(58, 60) == 53,
+          identical(ta_pary(c(60, 61), c(59, 61)), c(54, 56)))
+a <- "AAACCCGGGTTTAAACCCGG"
+stopifnot(sklejenie(a, revcomp(a))$ciag == 20, zle_sklejenie(sklejenie(a, revcomp(a))),
+          !zle_sklejenie(sklejenie("AAAAAAAAAAAAAAAAAAAA", "AAAAAAAAAAAAAAAAAAAA")))
+# pamięć wyników daje to samo co liczenie wprost
+licz <- pamiec_sklejen()
+stopifnot(identical(licz(a, revcomp(a)), sklejenie(a, revcomp(a))),
+          identical(licz(revcomp(a), a), sklejenie(a, revcomp(a))))   # kolejność nie ma znaczenia
+
+# --- 3. wybór wspólnej Ta ------------------------------------------------------------
+gen <- function(nazwa, tmy, f, r) list(gen = nazwa, transkrypt = paste0("NM_", nazwa),
+  pary = data.frame(forward = f, reverse = r, tm_f = tmy, tm_r = tmy,
+                    produkt_pz = rep(200L, length(tmy)), kara = seq_along(tmy),
+                    stringsAsFactors = FALSE))
+los <- function(n, ziarno) { set.seed(ziarno); paste(sample(c("A","C","G","T"), n, TRUE), collapse = "") }
+st <- vapply(1:12, function(i) los(20, 1000 + i), "")
+g1 <- gen("A", c(60, 62), st[1:2], st[3:4])
+g2 <- gen("B", c(60.5, 58), st[5:6], st[7:8])
+g3 <- gen("C", 59.8, st[9], st[10])
+p <- zbuduj_panel(list(g1, g2, g3), rozrzut = 2)
+stopifnot(nrow(p$wybrane) == 3, nrow(p$pominiete) == 0, p$rozrzut <= 2,
+          max(abs(p$wybrane$ta - p$ta)) <= 1,
+          identical(sort(p$wybrane$gen), c("A", "B", "C")),
+          all(p$wybrane$transkrypt == paste0("NM_", p$wybrane$gen)))
+# gen o Ta nie do pogodzenia z resztą wypada z panelu, a reszta zostaje
+g4 <- gen("D", 40, st[11], st[12])
+p2 <- zbuduj_panel(list(g1, g2, g3, g4), rozrzut = 2)
+stopifnot(nrow(p2$wybrane) == 3, nrow(p2$pominiete) == 1, p2$pominiete$gen == "D",
+          grepl("35.0", p2$pominiete$powod))
+# szerszy rozrzut mieści więcej genów
+p3 <- zbuduj_panel(list(g1, g2, g3, g4), rozrzut = 60)
+stopifnot(nrow(p3$wybrane) == 4, nrow(p3$pominiete) == 0)
+# rozrzut 0 wymusza identyczne Ta
+p4 <- zbuduj_panel(list(g1, g2, g3), rozrzut = 0)
+stopifnot(length(unique(p4$wybrane$ta)) == 1, p4$rozrzut == 0)
+stopifnot(grepl("pusta", blad(zbuduj_panel(list()))),
+          grepl("nieujemn", blad(zbuduj_panel(list(g1), rozrzut = -1))))
+
+# --- 4. omijanie sklejeń między genami -----------------------------------------------
+fA <- "AAACCCGGGTTTAAACCCGG"
+h1 <- gen("A", 60, fA, st[3])
+# najlepsza para genu B jest idealnie komplementarna do startera F genu A -> trzeba wziąć drugą
+h2 <- gen("B", c(60, 60), c(revcomp(fA), st[5]), c(st[7], st[8]))
+k <- zbuduj_panel(list(h1, h2), rozrzut = 2)
+stopifnot(k$zmienione == 1, nrow(k$kolizje) == 0,
+          k$wybrane$forward[k$wybrane$gen == "B"] == st[5])
+# gdy gen B nie ma alternatywy, kolizja musi zostać zgłoszona, a para i tak wybrana
+h3 <- gen("B", 60, revcomp(fA), st[7])
+k2 <- zbuduj_panel(list(h1, h3), rozrzut = 2)
+stopifnot(nrow(k2$wybrane) == 2, nrow(k2$kolizje) == 1, k2$zmienione == 0,
+          k2$kolizje$gen_a == "A", k2$kolizje$starter_a == "F",
+          k2$kolizje$gen_b == "B", k2$kolizje$starter_b == "F", k2$kolizje$ciag == 20)
+# sklejenie F z własnym R tego samego genu nie jest kolizją panelu (pilnuje tego silnik)
+sam <- data.frame(gen = "A", forward = fA, reverse = revcomp(fA), stringsAsFactors = FALSE)
+stopifnot(nrow(kolizje_panelu(sam)) == 0)
+dwa <- data.frame(gen = c("A", "B"), forward = c(fA, revcomp(fA)), reverse = c(st[3], st[7]),
+                  stringsAsFactors = FALSE)
+stopifnot(nrow(kolizje_panelu(dwa)) == 1)
+cat("Silnik panelu OK\n")
+
+# --- 5. makieta NCBI: trzy geny z eksonami -------------------------------------------
+rekord_gb <- function(nazwa, gen, seq, dl_eksonow, geneid) {
+  n <- nchar(seq)
+  od <- cumsum(c(1, head(dl_eksonow, -1))); do <- cumsum(dl_eksonow)
+  kw <- function(...) paste0(strrep(" ", 21), c(...))
+  cecha <- function(typ, lok, ...) c(sprintf("     %-16s%s", typ, lok), kw(...))
+  linie_seq <- vapply(seq(1, n, by = 60), function(s) {
+    bloki <- substring(tolower(substr(seq, s, min(n, s + 59))), seq(1, 60, by = 10), seq(10, 60, by = 10))
+    sprintf("%9d %s", s, paste(bloki[nzchar(bloki)], collapse = " "))
+  }, "")
+  c(sprintf("LOCUS       %-16s%7d bp    mRNA    linear   PRI 05-NOV-2026", nazwa, n),
+    sprintf("DEFINITION  Homo sapiens %s (%s), mRNA.", gen, gen),
+    sprintf("ACCESSION   %s", sub("\\.[0-9]+$", "", nazwa)),
+    sprintf("VERSION     %s", nazwa),
+    "FEATURES             Location/Qualifiers",
+    cecha("gene", sprintf("1..%d", n), sprintf("/gene=\"%s\"", gen),
+          sprintf("/db_xref=\"GeneID:%s\"", geneid)),
+    unlist(lapply(seq_along(od), function(i)
+      cecha("exon", sprintf("%d..%d", od[i], do[i]), sprintf("/gene=\"%s\"", gen)))),
+    cecha("CDS", sprintf("21..%d", n - 30), sprintf("/gene=\"%s\"", gen)),
+    "ORIGIN      ", linie_seq, "//")
+}
+geny_t <- data.frame(gen = c("GENA", "GENB", "GENC"), acc = c("NM_900001.1", "NM_900002.1", "NM_900003.1"),
+                     geneid = c("9001", "9002", "9003"), uid = c("201", "202", "203"),
+                     stringsAsFactors = FALSE)
+seq_t <- vapply(1:3, function(i) los(600, 7000 + i), "")
+rek_t <- lapply(1:3, function(i) rekord_gb(geny_t$acc[i], geny_t$gen[i], seq_t[i], c(150, 100, 150, 200), geny_t$geneid[i]))
+
+makieta <- function(url) {
+  if (grepl("esearch", url)) {
+    i <- which(vapply(geny_t$gen, function(g) grepl(paste0(g, "%5Bsym%5D|", g, "\\[sym\\]"), url), TRUE))
+    return(if (length(i)) sprintf("<eSearchResult><IdList><Id>%s</Id></IdList></eSearchResult>", geny_t$geneid[i[1]])
+           else "<eSearchResult><IdList></IdList></eSearchResult>")
+  }
+  if (grepl("esummary", url)) {
+    i <- match(sub("^.*[?&]id=", "", url), geny_t$geneid)
+    return(sprintf(paste0("<eSummaryResult><DocumentSummary><Name>%s</Name><Description>gen testowy</Description>",
+                          "<Organism><ScientificName>Homo sapiens</ScientificName></Organism>",
+                          "</DocumentSummary></eSummaryResult>"), geny_t$gen[i]))
+  }
+  if (grepl("elink", url)) {
+    i <- match(sub("^.*[?&]id=", "", url), geny_t$geneid)
+    return(c("<eLinkResult><LinkSet><LinkSetDb>",
+             sprintf("<Link>\n<Id>%s</Id>\n</Link>", geny_t$uid[i]), "</LinkSetDb></LinkSet></eLinkResult>"))
+  }
+  id <- strsplit(sub("^.*[?&]id=", "", url), ",")[[1]]
+  i <- match(id, geny_t$uid)
+  if (anyNA(i)) i <- match(id, sub("\\.[0-9]+$", "", geny_t$acc))
+  if (anyNA(i)) return("Error: nie ma takiego rekordu")
+  unlist(rek_t[i], use.names = FALSE)
+}
+pobierz_tekst <- makieta
+stopifnot(szukaj_genu("GENB", "9606")$geneid == "9002",
+          wczytaj_transkrypt("NM_900003")$gene == "GENC",
+          length(parsuj_rekord_gb(rek_t[[1]])$zlacza) == 3)
+
+# --- 6. cała zakładka --------------------------------------------------------------
+source("app.R", local = TRUE)
+pobierz_tekst <- makieta                  # app.R wczytało anotacje.R jeszcze raz
+domyslne_wej <- list(zakladka = "panel", panel_geny = "GENA\nGENB\nGENC",
+  panel_prod_min = 70, panel_prod_max = 400, panel_rozrzut = 2, panel_qpcr = TRUE,
+  na = 50, mg = 1.5, dntp = 0.6, oligo = 50)
+ustaw <- function(session, ...) do.call(session$setInputs, modifyList(domyslne_wej, list(...), keep.null = TRUE))
+
+testServer(server, {
+  ustaw(session, panel_start = 1)
+  r <- panel_dane()
+  stopifnot(is.null(r$blad), nrow(r$wybrane) == 3, r$razem == 3, nrow(r$pominiete) == 0,
+            identical(sort(r$wybrane$gen), c("GENA", "GENB", "GENC")),
+            all(r$wybrane$transkrypt %in% geny_t$acc),
+            all(r$wybrane$produkt_pz >= 70), all(r$wybrane$produkt_pz <= 400),
+            max(r$wybrane$ta) - min(r$wybrane$ta) <= 2)
+  # qPCR: każda para musi mieć granicę eksonów między starterami
+  Z <- c(150L, 250L, 400L)
+  for (i in seq_len(nrow(r$wybrane))) {
+    x <- r$wybrane[i, ]
+    s <- seq_t[match(x$transkrypt, geny_t$acc)]
+    poz_f <- regexpr(x$forward, s, fixed = TRUE)
+    poz_r <- regexpr(revcomp(x$reverse), s, fixed = TRUE)
+    stopifnot(poz_f > 0, poz_r > 0,
+              any(Z >= poz_f + nchar(x$forward) - 1L & Z <= poz_r - 1L))
+  }
+  h <- html(output$panel_wynik)
+  stopifnot(grepl("Panel na jeden program", h), grepl("3 z 3 genów", h),
+            grepl("GENA", h), grepl("NM_900002.1", h), grepl("Wspólna Ta", h),
+            grepl("Żaden starter nie skleja się", h))
+
+  # gen, którego NCBI nie zna, trafia na listę pominiętych, a panel i tak powstaje
+  ustaw(session, panel_start = 2, panel_geny = "GENA\nNIEMATAKIEGO\nGENC")
+  r <- panel_dane()
+  stopifnot(is.null(r$blad), nrow(r$wybrane) == 2, nrow(r$pominiete) == 1,
+            r$pominiete$gen == "NIEMATAKIEGO", grepl("nie zna genu", r$pominiete$powod))
+  stopifnot(grepl("Geny poza panelem", html(output$panel_wynik)))
+
+  # bez trybu qPCR panel też działa (i nie wymaga adnotacji eksonów)
+  ustaw(session, panel_start = 3, panel_geny = "GENA\nGENB", panel_qpcr = FALSE)
+  stopifnot(nrow(panel_dane()$wybrane) == 2)
+  # surowa sekwencja bez adnotacji: w trybie qPCR odpada z czytelnym powodem
+  ustaw(session, panel_start = 4, panel_geny = paste0("GENA\n", seq_t[2]), panel_qpcr = TRUE)
+  r <- panel_dane()
+  stopifnot(nrow(r$wybrane) == 1, nrow(r$pominiete) == 1, grepl("adnotacji eksonów", r$pominiete$powod))
+
+  # błędy wejścia
+  ustaw(session, panel_start = 5, panel_geny = "   ")
+  stopifnot(grepl("co najmniej jeden gen", panel_dane()$blad))
+  ustaw(session, panel_start = 6, panel_geny = paste(sprintf("GEN%02d", 1:11), collapse = "\n"))
+  stopifnot(grepl("Najwyżej 10", panel_dane()$blad))
+  ustaw(session, panel_start = 7, panel_geny = "NIEMATAKIEGO")
+  stopifnot(grepl("Dla żadnego", panel_dane()$blad))
+  ustaw(session, panel_start = 8, panel_geny = "GENA", panel_prod_min = NA)
+  stopifnot(grepl("parametry liczbowe", panel_dane()$blad))
+
+  # CSV do zamówienia: dwa wiersze na gen
+  ustaw(session, panel_start = 9, panel_geny = "GENA\nGENB", panel_qpcr = TRUE)
+  plik <- tempfile(fileext = ".csv")
+  output$panel_csv
+  w <- panel_dane()$wybrane
+  stopifnot(nrow(w) == 2)
+  cat("Testy zakładki panelu OK\n")
+})
+cat("Testy panelu OK\n")
