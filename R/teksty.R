@@ -283,8 +283,8 @@ TEKSTY <- list(
     pl = "Tylko pary dające produkt w każdej izoformie",
     en = "Only pairs giving a product in every isoform"),
   ui_izo_opis = list(
-    pl = "Adnotacje eksonów i izoform pobieram z rekordu NCBI, więc działają po podaniu numeru accession (np. NM_002046).",
-    en = "Exon and isoform annotations come from the NCBI record, so they work once you give an accession number (e.g. NM_002046)."),
+    pl = "Adnotacje eksonów i izoform pochodzą z rekordu NCBI, więc działają po podaniu nazwy genu (np. GAPDH) albo numeru accession (np. NM_002046). Dla wklejonej sekwencji nie ma ich skąd wziąć.",
+    en = "Exon and isoform annotations come from the NCBI record, so they work once you give a gene name (e.g. GAPDH) or an accession number (e.g. NM_002046). For a pasted sequence there is nowhere to take them from."),
   ui_specyficznosc = list(
     pl = "Specyficzność",
     en = "Specificity"),
@@ -331,8 +331,8 @@ TEKSTY <- list(
     pl = "Organizm",
     en = "Organism"),
   ui_organizm_opis = list(
-    pl = "Rozstrzyga, czyjego genu szukamy po nazwie (np. Gapdh myszy to inny transkrypt niż ludzki GAPDH) i do czego ogranicza się BLAST. Przy numerze accession albo wklejonej sekwencji nie ma znaczenia.",
-    en = "Decides whose gene is looked up by name (mouse Gapdh is a different transcript from human GAPDH) and what BLAST is limited to. With an accession number or a pasted sequence it makes no difference."),
+    pl = "Dotyczy wyszukiwania genu po nazwie i zakresu BLAST. Przy numerze accession albo wklejonej sekwencji bez znaczenia.",
+    en = "Applies to looking a gene up by name and to the scope of BLAST. With an accession number or a pasted sequence it makes no difference."),
   ui_blast_email = list(
     pl = "Twój e-mail (NCBI o to prosi)",
     en = "Your e-mail (NCBI asks for it)"),
@@ -660,6 +660,9 @@ TEKSTY <- list(
   ui_tna_raz = list(
     pl = "Tną raz w produkcie: ",
     en = "Cut once in the product: "),
+  ui_tna_wiele = list(
+    pl = "Tną produkt kilka razy: ",
+    en = "Cut the product several times: "),
   ui_nie_tna = list(
     pl = "Nie tną: ",
     en = "Do not cut: "),
@@ -820,8 +823,8 @@ TEKSTY <- list(
     pl = "Niedopasowania",
     en = "Mismatches"),
   ui_blast_opis2 = list(
-    pl = "BLAST uruchamiasz przyciskiem przy wybranej parze. Publiczna kolejka NCBI bywa wolna, więc wynik potrafi przyjść po kilkunastu minutach.",
-    en = "You start BLAST with the button next to the selected pair. The public NCBI queue can be slow, so the result may take many minutes."),
+    pl = "BLAST uruchamiasz przyciskiem przy wybranej parze. Publiczna kolejka NCBI bywa wolna: zwykle kilkanaście minut, ale zdarzały się ponad dwie godziny. Numer zapytania (RID) zostaje, więc po wynik można wrócić później.",
+    en = "You start BLAST with the button next to the selected pair. The public NCBI queue can be slow: usually tens of minutes, but over two hours has happened. The request number (RID) stays, so you can come back for the result later."),
   ui_produkt_kol = list(
     pl = "Produkt (pz)",
     en = "Product (bp)"),
@@ -1065,8 +1068,8 @@ TEKSTY <- list(
     pl = "Zaprojektuj panel",
     en = "Design the panel"),
   ui_panel_pusto = list(
-    pl = "Wpisz kilka genów i kliknij „Zaprojektuj panel”. Dostaniesz po jednej parze na gen, dobrane tak, żeby wszystkie poszły w jednym programie: wspólna temperatura przyłączania i brak sklejeń między starterami różnych genów.",
-    en = "Type a few genes and click “Design the panel”. You get one pair per gene, chosen so that they all run in one programme: a shared annealing temperature and no sticking between primers of different genes."),
+    pl = "Wpisz kilka genów i kliknij „Zaprojektuj panel”. Dostaniesz po jednej parze na gen, dobrane tak, żeby cały zestaw poszedł w jednym programie: wspólna temperatura przyłączania, startery nieprzyłączające się do transkryptów pozostałych genów z listy i w miarę możliwości niesklejające się ze sobą.",
+    en = "Type a few genes and click “Design the panel”. You get one pair per gene, chosen so that the whole set runs in one programme: a shared annealing temperature, primers that do not bind the other listed genes' transcripts, and as far as possible do not stick to one another."),
   ui_panel_szukam = list(
     pl = "Projektuję panel",
     en = "Designing the panel"),

@@ -43,3 +43,17 @@ d1 <- dopasowania(x1, s); stopifnot(d1$niedop[1] == 1, d1$poz[1] == w$start_f[1]
 stopifnot(inherits(try(czysc_starter("ACGTNNACGTACGT", "F"), silent = TRUE), "try-error"),
           czysc_starter("acgu acgtac", "F") == "ACGTACGTAC")
 cat("Testy v0.4 OK\n")
+
+# --- enzymy: trzy kategorie muszą pokryć całą tablicę ---------------------------------
+# Wcześniej karta pokazywała tylko "tną raz" i "nie tną", więc enzymy tnące produkt
+# dwa i więcej razy znikały z obu list — przy klonowaniu wyglądało to na brak sprawdzenia.
+set.seed(3)
+dluga <- paste(sample(c("A", "C", "G", "T"), 3000, TRUE), collapse = "")
+ce <- ciecia_enzymow(dluga)
+stopifnot(length(ce) == length(ENZYMY), !anyNA(ce), all(ce >= 0),
+          sum(ce == 0) + sum(ce == 1) + sum(ce > 1) == length(ENZYMY),
+          any(ce > 1))                       # w 3000 pz coś musi ciąć wielokrotnie
+# licznik zgadza się z liczbą faktycznych wystąpień miejsca
+for (e in names(ce)[ce > 0])
+  stopifnot(ce[[e]] == length(pozycje_miejsca(dluga, ENZYMY[[e]])))
+cat("Testy enzymów OK\n")

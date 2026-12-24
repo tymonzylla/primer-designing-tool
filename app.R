@@ -863,6 +863,12 @@ server <- function(input, output, session) {
           opis_zlacz(x, r$zl), opis_izo(x, pelny = TRUE),
           div(class = "uwaga",
               tags$b(tlumacz("ui_tna_raz")), paste(c(names(ciecia)[ciecia == 1], if (!any(ciecia == 1)) tlumacz("ui_zaden")), collapse = ", ")),
+          # Enzymy tnące kilka razy trzeba wymienić osobno: bez tego znikały z obu list
+          # i przy klonowaniu wyglądałoby to tak, jakby ich w ogóle nie sprawdzono.
+          if (any(ciecia > 1)) div(class = "uwaga",
+              tags$b(tlumacz("ui_tna_wiele")),
+              paste(sprintf("%s (%d\u00d7)", names(ciecia)[ciecia > 1], ciecia[ciecia > 1]),
+                    collapse = ", ")),
           div(class = "uwaga",
               tags$b(tlumacz("ui_nie_tna")), paste(c(names(ciecia)[ciecia == 0], if (!any(ciecia == 0)) tlumacz("ui_zaden")), collapse = ", "))),
         div(class = "zel", HTML(zel_svg(x$produkt_calk)),
