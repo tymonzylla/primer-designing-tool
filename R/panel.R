@@ -1,8 +1,10 @@
 # Panel wielu genów (v1.0). Projektuje po jednej parze na gen tak, żeby cały zestaw dał się
-# puścić w jednym programie: wspólna temperatura przyłączania i brak sklejeń między starterami
-# różnych genów. To jest sens całej zakładki — pojedyncza para zaprojektowana osobno może być
-# świetna, a mimo to nie pasować do reszty płytki.
-# Tylko base R; wymaga wcześniej wczytanego R/primer_design.R.
+# puścić w jednym programie: wspólna temperatura przyłączania, startery nieprzyłączające się
+# do transkryptów pozostałych genów z listy i w miarę możliwości niesklejające się ze sobą.
+# To jest sens całej zakładki — pojedyncza para zaprojektowana osobno może być świetna,
+# a mimo to nie pasować do reszty płytki. Żadne narzędzie online tego nie robi, bo wszystkie
+# patrzą na jedną parę naraz i nie wiedzą, co jeszcze leży w tej samej próbce.
+# Tylko base R; wymaga wcześniej wczytanego R/primer_design.R i R/specificity.R.
 
 if (!exists("tlumacz")) source("R/teksty.R")
 
@@ -127,23 +129,46 @@ zbuduj_panel <- function(geny, rozrzut = 2) {
   if (!length(geny)) return(list(ta = c0, rozrzut = 0, wybrane = NULL,
                                  pominiete = pominiete, kolizje = NULL, zmienione = 0L))
 
-  # 3. Wybór z omijaniem sklejeń. Geny o najmniejszym wyborze idą pierwsze, żeby nie zostały
-  # na końcu bez żadnej wolnej opcji.
+  sekw <- vapply(geny, function(g) if (is.null(g$seq)) "" else g$seq, "")
+  names(sekw) <- vapply(geny, function(g) g$gen, "")
+  znamy_sekwencje <- length(sekw) > 1 && all(nzchar(sekw))
+
+  # 3. Które pary nie przyłączają się do transkryptów pozostałych genów panelu. To nie zależy
+  # od kolejności wyboru, więc liczymy raz dla wszystkich kandydatów (dla kilku genów ułamek sekundy).
+  czyste <- lapply(seq_along(geny), function(k) {
+    if (!znamy_sekwencje) return(rep(TRUE, nrow(mozliwe[[k]])))
+    inne <- sekw[names(sekw) != geny[[k]]$gen]
+    vapply(seq_len(nrow(mozliwe[[k]])), function(m) {
+      u <- produkty_uboczne(mozliwe[[k]]$forward[m], mozliwe[[k]]$reverse[m], "", inne)
+      is.null(u) || !nrow(u)
+    }, TRUE)
+  })
+
+  # 4. Wybór pary na gen.
+  # Przyłączanie do cudzego transkryptu waży więcej niż sklejenie z cudzym starterem: cDNA
+  # z wszystkimi transkryptami trafia do każdej studzienki, a startery dwóch różnych genów
+  # spotkają się tylko wtedy, gdy ktoś wrzuci obie pary do jednej probówki. Stąd kolejność:
+  # czysta i bez sklejeń -> czysta -> bez sklejeń -> najlepsza mimo wszystko (i tak to pokażemy).
+  # Geny o najmniejszym wyborze idą pierwsze, żeby nie zostały na końcu bez wolnej opcji.
   licz <- pamiec_sklejen()
   kolejnosc <- order(vapply(mozliwe, nrow, 0L))
   uzyte <- character(0); wiersze <- vector("list", length(geny)); zmienione <- 0L
   for (k in kolejnosc) {
     kand <- mozliwe[[k]]
-    wybor <- 1L; wolny <- FALSE
-    for (m in seq_len(nrow(kand))) {
-      starter <- c(kand$forward[m], kand$reverse[m])
-      if (!length(uzyte) || !any(vapply(uzyte, function(u)
-            zle_sklejenie(licz(u, starter[1])) || zle_sklejenie(licz(u, starter[2])), TRUE))) {
-        wybor <- m; wolny <- TRUE; break
+    bez_sklejen <- function(ktore) {
+      for (m in ktore) {
+        if (!length(uzyte)) return(m)
+        if (!any(vapply(uzyte, function(u)
+              zle_sklejenie(licz(u, kand$forward[m])) || zle_sklejenie(licz(u, kand$reverse[m])), TRUE)))
+          return(m)
       }
+      NA_integer_
     }
-    # Gdy nic wolnego nie ma, bierzemy najlepszą parę mimo wszystko — kolizję i tak pokażemy niżej.
-    if (wolny && wybor > 1L) zmienione <- zmienione + 1L
+    wybor <- bez_sklejen(which(czyste[[k]]))
+    if (is.na(wybor)) wybor <- which(czyste[[k]])[1]
+    if (is.na(wybor)) wybor <- bez_sklejen(seq_len(nrow(kand)))
+    if (is.na(wybor)) wybor <- 1L
+    if (wybor > 1L) zmienione <- zmienione + 1L
     x <- kand[wybor, , drop = FALSE]
     uzyte <- c(uzyte, x$forward, x$reverse)
     wiersze[[k]] <- data.frame(gen = geny[[k]]$gen, transkrypt = geny[[k]]$transkrypt,
@@ -154,10 +179,8 @@ zbuduj_panel <- function(geny, rozrzut = 2) {
                                stringsAsFactors = FALSE)
   }
   wybrane <- do.call(rbind, wiersze)
-  # Transkrypty mamy już pobrane, więc od razu sprawdzamy przyłączanie do cudzych genów.
-  sekw <- vapply(geny, function(g) if (is.null(g$seq)) "" else g$seq, "")
-  names(sekw) <- vapply(geny, function(g) g$gen, "")
   list(ta = c0, rozrzut = round(max(wybrane$ta) - min(wybrane$ta), 1), wybrane = wybrane,
        pominiete = pominiete, kolizje = kolizje_panelu(wybrane, licz), zmienione = zmienione,
-       krzyzowe = if (all(nzchar(sekw))) krzyzowe_produkty(wybrane, sekw) else NULL)
+       # to, co zostało mimo omijania: gdy żadna para genu nie była czysta
+       krzyzowe = if (znamy_sekwencje) krzyzowe_produkty(wybrane, sekw) else NULL)
 }

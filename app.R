@@ -1100,7 +1100,8 @@ server <- function(input, output, session) {
       div(class = "mapa",
         if (!nrow(r$kolizje)) div(class = "uwaga ok", tlumacz("ui_panel_brak_kolizji"))
         else tagList(
-          div(class = "uwaga zle", tlumacz("ui_panel_sa_kolizje", nrow(r$kolizje))),
+          # bez czerwieni: przy jednej parze na studzienkę to informacja, nie usterka
+          div(class = "uwaga", tlumacz("ui_panel_sa_kolizje", nrow(r$kolizje))),
           tabela_html(setNames(data.frame(
             sprintf("%s %s + %s %s", r$kolizje$gen_a, r$kolizje$starter_a,
                     r$kolizje$gen_b, r$kolizje$starter_b),

@@ -100,6 +100,53 @@ pk <- zbuduj_panel(list(gA, gB), rozrzut = 2)
 stopifnot(!is.null(pk$krzyzowe), nrow(pk$krzyzowe) >= 1, pk$krzyzowe$cel[1] == "B")
 # bez sekwencji w rekordach sprawdzenia nie da się zrobić i wynik jest pusty, a nie błędny
 stopifnot(is.null(zbuduj_panel(list(g1, g2), rozrzut = 2)$krzyzowe))
+
+# --- 4c. panel sam omija pary przyłączające się do innego genu -----------------------
+# Gen A ma dwie pary: pierwsza (lepsza) leży w odcinku, który gen B też ma; druga leży
+# w odcinku wyłącznie genu A. Panel musi wziąć drugą.
+sA <- los(600, 51)
+sB <- paste0(los(40, 52), substr(sA, 101, 320), los(300, 53))
+paryA <- data.frame(
+  forward = c(substr(sA, 101, 120), substr(sA, 401, 420)),
+  reverse = c(revcomp(substr(sA, 301, 320)), revcomp(substr(sA, 501, 520))),
+  tm_f = c(60, 60), tm_r = c(60, 60), produkt_pz = c(220L, 120L), kara = c(1, 2),
+  stringsAsFactors = FALSE)
+aA <- list(gen = "A", transkrypt = "tA", seq = sA, pary = paryA)
+aB <- list(gen = "B", transkrypt = "tB", seq = sB,
+           pary = data.frame(forward = substr(sB, 301, 320), reverse = revcomp(substr(sB, 501, 520)),
+                             tm_f = 60, tm_r = 60, produkt_pz = 220L, kara = 1,
+                             stringsAsFactors = FALSE))
+pz <- zbuduj_panel(list(aA, aB), rozrzut = 2)
+stopifnot(nrow(pz$wybrane) == 2, pz$zmienione == 1, nrow(pz$krzyzowe) == 0,
+          pz$wybrane$forward[pz$wybrane$gen == "A"] == substr(sA, 401, 420))
+# gdy czystej pary nie ma, bierze jedyną dostępną i zgłasza przyłączanie
+aA1 <- aA; aA1$pary <- paryA[1, , drop = FALSE]
+pz2 <- zbuduj_panel(list(aA1, aB), rozrzut = 2)
+stopifnot(nrow(pz2$wybrane) == 2, pz2$zmienione == 0, nrow(pz2$krzyzowe) >= 1,
+          pz2$krzyzowe$gen[1] == "A", pz2$krzyzowe$cel[1] == "B")
+
+# --- 4d. czysta para wygrywa z brakiem sklejeń ---------------------------------------
+# cDNA ze wszystkimi transkryptami trafia do każdej studzienki, a startery dwóch genów
+# spotkają się dopiero w jednej probówce, więc przyłączanie do cudzego genu waży więcej.
+sC <- los(600, 61)
+sD <- paste0(los(40, 62), substr(sC, 101, 320), los(300, 63))
+fC <- substr(sC, 401, 420)                                  # odcinek wyłącznie genu C
+gC <- list(gen = "C", transkrypt = "tC", seq = sC,
+           pary = data.frame(forward = fC, reverse = revcomp(substr(sC, 501, 520)),
+                             tm_f = 60, tm_r = 60, produkt_pz = 120L, kara = 1,
+                             stringsAsFactors = FALSE))
+paryD <- data.frame(
+  # lepsza, bez sklejeń z C, ale daje produkt na transkrypcie C (wspólny odcinek)
+  forward = c(substr(sD, 41, 60), revcomp(fC)),
+  # gorsza: czysta wobec C, za to jej forward to dokładne odwrotne dopełnienie startera C
+  reverse = c(revcomp(substr(sD, 241, 260)), revcomp(substr(sD, 501, 520))),
+  tm_f = c(60, 60), tm_r = c(60, 60), produkt_pz = c(220L, 300L), kara = c(1, 2),
+  stringsAsFactors = FALSE)
+gD <- list(gen = "D", transkrypt = "tD", seq = sD, pary = paryD)
+pp <- zbuduj_panel(list(gC, gD), rozrzut = 2)
+stopifnot(nrow(pp$wybrane) == 2, nrow(pp$krzyzowe) == 0,            # czystość ważniejsza
+          pp$wybrane$forward[pp$wybrane$gen == "D"] == revcomp(fC),
+          nrow(pp$kolizje) >= 1, pp$zmienione == 1)                 # sklejenie zgłoszone, nie ukryte
 cat("Silnik panelu OK\n")
 
 # --- 5. makieta NCBI: trzy geny z eksonami -------------------------------------------
