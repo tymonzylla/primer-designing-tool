@@ -910,6 +910,9 @@ server <- function(input, output, session) {
         div(class = "opis", if (k$z_pary)
           tlumacz("ui_prog_z_pary", k$ta, as.integer(k$produkt), k$para)
           else tlumacz("ui_prog_recznie", k$ta, as.integer(k$produkt))),
+        # pole jest zaznaczone, ale pary jeszcze nie ma, a pola do ręcznego wpisania są wtedy ukryte
+        if (isTRUE(input$pcr_z_pary) && !k$z_pary)
+          div(class = "uwaga", tlumacz("ui_prog_brak_pary", tlumacz("ui_pcr_z_pary"))),
         tags$table(class = "tab",
           tags$thead(tags$tr(tags$th(tlumacz("ui_lejek_etap")), tags$th(tlumacz("ui_temperatura")), tags$th(tlumacz("ui_czas")), tags$th(tlumacz("ui_cykle")))),
           tags$tbody(lapply(seq_len(nrow(k$prog)), function(i) tags$tr(
@@ -1010,7 +1013,12 @@ server <- function(input, output, session) {
               c(tlumacz("ui_kol_od"), tlumacz("ui_kol_do"), tlumacz("ui_dlugosc_pz"), tlumacz("ui_niedop_f"), tlumacz("ui_niedop_r"))))
           })
       },
-      blast_ui(blast(), zegar_teraz(), "sprawdz"))
+      # panel BLAST w osobnej karcie, żeby nie wisiał na tle strony jak w zakładce projektowania,
+      # gdzie siedzi w karcie wybranej pary
+      local({
+        bl <- blast_ui(blast(), zegar_teraz(), "sprawdz")
+        if (!is.null(bl)) div(class = "karta sprawdz-karta", bl)
+      }))
   })
 
   # --- panel wielu genów

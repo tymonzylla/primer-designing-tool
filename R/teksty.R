@@ -1055,6 +1055,9 @@ TEKSTY <- list(
   ui_panel_kol_gen = list(
     pl = "Gen",
     en = "Gene"),
+  ui_prog_brak_pary = list(
+    pl = "Nie ma jeszcze zaprojektowanej pary, więc program policzono z wartości domyślnych. Odznacz „%s”, żeby wpisać Ta i długość produktu ręcznie.",
+    en = "No pair has been designed yet, so the programme was worked out from default values. Clear “%s” to type Ta and the product length yourself."),
   ui_panel_pobierz = list(
     pl = "Pobierz panel do zamówienia (CSV)",
     en = "Download the panel to order (CSV)"),

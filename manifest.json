@@ -940,13 +940,13 @@
       "checksum": "54affd9ecfba851b01dc58b9bc261100"
     },
     "R/teksty.R": {
-      "checksum": "70f9576243be0e67e046d58c8d3bda29"
+      "checksum": "e41067149439cef5382a08d74ed7f1d0"
     },
     "README.md": {
       "checksum": "7eb62c444eb544354f73bdb20ceded7f"
     },
     "app.R": {
-      "checksum": "b5354619a1cb97bf6b6c540edb84ed6b"
+      "checksum": "c2c314eaff83e5aadd38e8871f073046"
     },
     "data/przyklad.fasta": {
       "checksum": "56d8cd10752074111c7cb1f1f6c2fb96"
@@ -979,7 +979,7 @@
       "checksum": "f37d8097ef1054ff1855ae648ea2b709"
     },
     "tests/test_pcr.R": {
-      "checksum": "8fa7a81380904c946881e144ccb2badb"
+      "checksum": "4c6edbd2ad3f7d937dec5531ef1e6c81"
     },
     "tests/test_teksty.R": {
       "checksum": "7d10d49d5622919eb9edf8458df0825f"

@@ -114,6 +114,12 @@ testServer(server, {
   stopifnot(grepl("Mieszanina reakcyjna", h), grepl("Program cykli", h),
             grepl("wyliczenia, nie protokół producenta", h), grepl("22.00", h),
             grepl("Matryca DNA", h), grepl("reakcję", h))      # polskie znaki nieuszkodzone
+  # pole "weź z wybranej pary" zaznaczone, ale pary jeszcze nie ma: pola do ręcznego wpisania
+  # są wtedy ukryte, więc aplikacja musi powiedzieć wprost, skąd wzięła liczby
+  ustaw(session, pcr_z_pary = TRUE)
+  stopifnot(!kalkulacja()$z_pary,
+            grepl("Nie ma jeszcze zaprojektowanej pary", html(output$kalkulator)),
+            grepl("Weź Ta i długość produktu", html(output$kalkulator)))
   # zmiana objętości i liczby reakcji przelicza tabelę
   ustaw(session, v_reakcji = 50, n_reakcji = 4, zapas = 0)
   k <- kalkulacja()
