@@ -29,12 +29,13 @@ parsuj_liste_genow <- function(x) {
 # Ta pary liczymy tą samą regułą co w dodaj_ogony, żeby obie zakładki podawały tę samą liczbę
 ta_pary <- function(tm_f, tm_r) round(pmin(tm_f, tm_r) - 5, 1)
 
-# Najdłuższy ciąg komplementarnych zasad między dwoma starterami i to samo z wymogiem,
-# by ciąg obejmował koniec 3'. Progi są te same co dla pary F+R w silniku.
-sklejenie <- function(a, b) list(ciag = max_komplementarnosc(a, b),
-                                 koniec3 = max_komplementarnosc(a, b, TRUE))
+# Energia najstabilniejszego dimeru dwóch starterów i to samo z wymogiem, by dimer obejmował
+# koniec 3'. Progi są te same co dla pary F+R w silniku (patrz domyslne()).
+sklejenie <- function(a, b, p = domyslne()) list(
+  dg = dg_dimer(a, b, FALSE, p$na, p$mg, p$dntp),
+  dg3 = dg_dimer(a, b, TRUE, p$na, p$mg, p$dntp))
 
-zle_sklejenie <- function(s) s$ciag >= 8 || s$koniec3 >= 4
+zle_sklejenie <- function(s, p = domyslne()) s$dg <= p$dg_dimer_max || s$dg3 <= p$dg_dimer3_max
 
 # Liczenie sklejeń jest drogie, a te same startery wracają wielokrotnie, więc pamiętamy wyniki.
 pamiec_sklejen <- function() {
@@ -51,7 +52,7 @@ pamiec_sklejen <- function() {
 kolizje_panelu <- function(wybrane, licz = pamiec_sklejen()) {
   n <- nrow(wybrane)
   pusta <- data.frame(gen_a = character(0), starter_a = character(0), gen_b = character(0),
-                      starter_b = character(0), ciag = integer(0), koniec3 = integer(0),
+                      starter_b = character(0), dg = numeric(0), dg3 = numeric(0),
                       stringsAsFactors = FALSE)
   if (n < 2) return(pusta)
   gen <- rep(wybrane$gen, each = 2)
@@ -64,11 +65,11 @@ kolizje_panelu <- function(wybrane, licz = pamiec_sklejen()) {
     if (!zle_sklejenie(s)) next
     w[[length(w) + 1L]] <- data.frame(gen_a = gen[i], starter_a = rola[i],
                                       gen_b = gen[j], starter_b = rola[j],
-                                      ciag = s$ciag, koniec3 = s$koniec3, stringsAsFactors = FALSE)
+                                      dg = s$dg, dg3 = s$dg3, stringsAsFactors = FALSE)
   }
   if (!length(w)) return(pusta)
   d <- do.call(rbind, w)
-  d[order(-d$koniec3, -d$ciag), , drop = FALSE]
+  d[order(d$dg3, d$dg), , drop = FALSE]        # najbardziej ujemne, czyli najgorsze, na górze
 }
 
 # Czy para jednego genu daje produkt na transkrypcie innego genu z panelu.

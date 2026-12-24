@@ -141,9 +141,35 @@ czysc_starter <- function(x, nazwa) {
 analiza_startera <- function(s, p = domyslne()) {
   list(seq = s, dl = nchar(s), gc = gc_procent(s), dg3 = dg_koniec3(s),
        tm = tm_nn(s, na = p$na, mg = p$mg, dntp = p$dntp, oligo = p$oligo),
-       spinka = ma_hairpin(s),
-       dimer = max_komplementarnosc(s, s), dimer3 = max_komplementarnosc(s, s, TRUE),
-       klamra = grepl("[GC]$", s))
+       spinka_dg = dg_spinka(s, na = p$na, mg = p$mg, dntp = p$dntp),
+       dimer_dg = dg_dimer(s, s, FALSE, p$na, p$mg, p$dntp),
+       dimer3_dg = dg_dimer(s, s, TRUE, p$na, p$mg, p$dntp),
+       seria = najdluzsza_seria(s), dinukl = powtorzenie_dinukleotydowe(s),
+       gc3 = gc_koniec3(s), klamra = grepl("[GC]$", s))
+}
+
+# Jeden werdykt zamiast samych liczb: "ok", "uwaga" albo "odrzuc".
+# "odrzuc" to warunki, przy których starter po prostu nie powinien iść do syntezy;
+# "uwaga" to odstępstwa od zalecanych zakresów, z którymi reakcja zwykle jeszcze działa.
+werdykt_startera <- function(a, p = domyslne()) {
+  odrzuc <- c(
+    if (a$spinka_dg <= p$dg_spinka_max) tlumacz("werd_spinka"),
+    if (a$dimer_dg <= p$dg_dimer_max) tlumacz("werd_self"),
+    if (a$dimer3_dg <= p$dg_dimer3_max) tlumacz("werd_self3"),
+    if (a$seria >= 5) tlumacz("werd_seria", a$seria),
+    if (a$gc < 30 || a$gc > 70) tlumacz("werd_gc_skrajne", a$gc),
+    if (a$dl < 15 || a$dl > 35) tlumacz("werd_dlugosc_skrajna", a$dl))
+  uwagi <- c(
+    if (a$gc >= 30 && a$gc < 40 || a$gc > 60 && a$gc <= 70) tlumacz("werd_gc", a$gc),
+    if (a$dl >= 15 && a$dl < 18 || a$dl > 25 && a$dl <= 35) tlumacz("werd_dlugosc", a$dl),
+    if (a$tm < 55 || a$tm > 65) tlumacz("werd_tm", a$tm),
+    if (!a$klamra) tlumacz("werd_klamra"),
+    if (a$gc3 >= 4) tlumacz("werd_gc3", a$gc3),
+    if (a$dinukl >= 4) tlumacz("werd_dinukl", a$dinukl),
+    if (!is.na(a$dg3) && a$dg3 <= -9) tlumacz("werd_dg3", a$dg3))
+  if (length(odrzuc)) list(stan = "odrzuc", powody = odrzuc)
+  else if (length(uwagi)) list(stan = "uwaga", powody = uwagi)
+  else list(stan = "ok", powody = character(0))
 }
 
 # Gdzie starter może się przyłączyć w matrycy (do 3 niedopasowań, maks. 1 w ostatnich 5 zasadach od 3')

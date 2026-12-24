@@ -40,8 +40,16 @@ zmien <- function(s, poz) {
 }
 paralog_s <- zmien(szab_s, 450)
 ws <- zaprojektuj_specyficzne(szab_s, c(paralog = paralog_s), ile = 5, produkt = c(70, 400))
-stopifnot(nrow(ws) == 5, !is.null(ws$uboczne), any(ws$uboczne > 0),
-          !is.unsorted(ws$uboczne))                      # czyste pary idą pierwsze
+stopifnot(nrow(ws) == 5, !is.null(ws$uboczne), !is.unsorted(ws$uboczne))   # czyste pary idą pierwsze
+# Para zgłoszona jako czysta naprawdę musi być czysta: liczba w kolumnie ma pasować do tego
+# samego wiersza. Niegdyś test wymagał tu, żeby KTÓRAŚ z pięciu par miała produkt uboczny —
+# po przejściu na termodynamikę silnik potrafi wybrać pięć par z pominięciem paraloga,
+# więc tamto założenie sprawdzało już tylko to, że silnik jest gorszy, niż potrafi być.
+for (i in which(ws$uboczne == 0)) {
+  cel_i <- substr(szab_s, ws$start_f[i], ws$koniec_r[i])
+  stopifnot(is.null(produkty_uboczne(ws$forward[i], ws$reverse[i], cel_i,
+                                     c(paralog = paralog_s))))
+}
 # wymuszony konflikt: w wąskim zakresie każda para trafia w paralog
 wk <- zaprojektuj_specyficzne(szab_s, c(paralog = paralog_s), ile = 5, produkt = c(70, 200),
                               zakres_f = c(300, 400), zakres_r = c(480, 600))

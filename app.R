@@ -96,6 +96,13 @@ a.kopiuj:hover{border-color:var(--tusz);background:#f3f7f9}
 .przyciski{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
 .chip{display:inline-block;border:1px solid var(--linia);border-radius:12px;padding:2px 10px;margin:3px 6px 3px 0;font-size:13px}
 .chip.ok{border-color:var(--f)}.chip.zle{border-color:var(--r);color:var(--r)}
+.werdykt{font-size:12px;padding:2px 10px;border-radius:12px;font-weight:600;margin-left:auto}
+.werdykt.werd-ok{background:#e4f1f0;color:var(--f)}
+.werdykt.werd-uwaga{background:#fdf0e3;color:var(--ogon)}
+.werdykt.werd-odrzuc{background:#fbe8f1;color:var(--r)}
+.karta.werd-odrzuc{border-color:var(--r)}.karta.werd-uwaga{border-color:var(--ogon)}
+ul.powody{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--szary);line-height:1.5}
+ul.powody li{margin:2px 0}
 .tab{border-collapse:collapse;font-size:13px;margin:8px 0}
 .tab th,.tab td{border-bottom:1px solid var(--linia);padding:4px 12px 4px 0;text-align:left}
 /* Długi komunikat bez spacji (np. adres) nie może rozpychać tabeli poza kartę.
@@ -377,6 +384,10 @@ zlacza_z_pola <- function(x) {
 
 chip <- function(ok, tekst) span(class = paste("chip", if (ok) "ok" else "zle"), tekst)
 
+# Werdykt startera: stan -> klucz tekstu. Jawna mapa zamiast sklejania nazwy klucza, żeby
+# test słownika widział, że te teksty są używane.
+WERDYKT_TEKST <- c(ok = "ui_werdykt_ok", uwaga = "ui_werdykt_uwaga", odrzuc = "ui_werdykt_odrzuc")
+
 tabela_html <- function(d) {
   tags$table(class = "tab",
     tags$thead(tags$tr(lapply(names(d), tags$th))),
@@ -637,6 +648,10 @@ server <- function(input, output, session) {
       stop(tlumacz("ui_blad_warunki"))
     w
   }
+
+  # Pełny zestaw parametrów: domyślne progi (w tym progi dG struktur) nadpisane warunkami reakcji
+  # z formularza. Potrzebny wszędzie tam, gdzie oceniamy startera, a nie tylko go liczymy.
+  p_bazowe <- function() modifyList(domyslne(), warunki())
 
   sel <- reactiveVal(1L)
   observeEvent(input$wybor, sel(as.integer(input$wybor)))
@@ -1038,7 +1053,8 @@ server <- function(input, output, session) {
         rys <- najlepszy_dimer(f, r)
         rys$linie <- rysuj_dimer(f, r, rys$przesuniecie)
         para <- list(dtm = abs(af$tm - ar$tm), ta = min(af$tm, ar$tm) - 5, rys = rys,
-                     dimer = max_komplementarnosc(f, r), dimer3 = max_komplementarnosc(f, r, TRUE),
+                     dimer_dg = dg_dimer(f, r, FALSE, p$na, p$mg, p$dntp),
+                     dimer3_dg = dg_dimer(f, r, TRUE, p$na, p$mg, p$dntp),
                      produkty = if (!is.null(szablon)) produkty_pary(st[[1]]$traf, st[[2]]$traf, nchar(f), nchar(r)))
       }
       list(startery = st, para = para, ma_szablon = !is.null(szablon), akcesja = akcesja2)
@@ -1058,7 +1074,7 @@ server <- function(input, output, session) {
     tagList(
       lapply(r$startery, function(s) {
         a <- s$a
-        zle_dimer <- a$dimer >= 8 || a$dimer3 >= 4
+        w <- werdykt_startera(a, p_bazowe())
         traf <- if (!r$ma_szablon) NULL else if (!nrow(s$traf)) div(class = "uwaga zle",
           tlumacz("ui_brak_miejsca"))
         else { ile <- seq_len(min(8, nrow(s$traf)))
@@ -1067,26 +1083,34 @@ server <- function(input, output, session) {
             ifelse(s$traf$nic == "+", tlumacz("ui_jak_forward"), tlumacz("ui_jak_reverse"))[ile],
             s$traf$niedop[ile]),
             c(tlumacz("ui_kol_pozycja"), tlumacz("ui_kol_orientacja"), tlumacz("ui_niedopasowania")))) }
-        div(class = "karta sprawdz-karta",
-          div(class = "gora", tags$b(s$nazwa), span(sprintf("%d nt", a$dl))),
+        pr <- p_bazowe()
+        div(class = paste("karta sprawdz-karta", if (w$stan != "ok") paste0("werd-", w$stan)),
+          div(class = "gora", tags$b(s$nazwa),
+              span(class = paste0("werdykt werd-", w$stan), tlumacz(WERDYKT_TEKST[[w$stan]])),
+              span(sprintf("%d nt", a$dl))),
           div(class = "seq", paste0("5'-", a$seq, "-3'")),
           div(chip(a$dl >= 18 && a$dl <= 25, tlumacz("ui_dlugosc_nt", a$dl)),
               chip(a$gc >= 40 && a$gc <= 60, sprintf("GC %.1f%%", a$gc)),
               chip(a$tm >= 55 && a$tm <= 65, sprintf("Tm %.1f °C", a$tm)),
-              chip(a$klamra, if (a$klamra) tlumacz("ui_gc_koniec") else tlumacz("ui_brak_gc_koniec")),
-              chip(!a$spinka, if (a$spinka) tlumacz("ui_mozliwa_spinka") else tlumacz("ui_brak_spinek")),
-              chip(!zle_dimer, if (zle_dimer) tlumacz("ui_mozliwy_self") else tlumacz("ui_brak_self")),
-              chip(is.na(a$dg3) || a$dg3 > -8, tlumacz("ui_dg3", a$dg3))),
+              chip(a$klamra && a$gc3 <= 3, tlumacz("ui_koniec3_opis", substr(a$seq, a$dl, a$dl), a$gc3)),
+              chip(a$spinka_dg > pr$dg_spinka_max, tlumacz("ui_spinka_dg", a$spinka_dg)),
+              chip(a$dimer_dg > pr$dg_dimer_max, tlumacz("ui_self_dg", a$dimer_dg)),
+              chip(a$dimer3_dg > pr$dg_dimer3_max, tlumacz("ui_self3_dg", a$dimer3_dg)),
+              chip(is.na(a$dg3) || a$dg3 > -9, tlumacz("ui_dg3", a$dg3)),
+              if (a$seria >= 4) chip(a$seria < 5, tlumacz("ui_seria_zasad", a$seria)),
+              if (a$dinukl >= 4) chip(FALSE, tlumacz("ui_dinukl_chip", a$dinukl))),
+          if (length(w$powody)) tags$ul(class = "powody", lapply(w$powody, tags$li)),
           rysunki_startera(a$seq),
           traf)
       }),
       if (!is.null(r$para)) {
         pa <- r$para
-        zle_c <- pa$dimer >= 8 || pa$dimer3 >= 4
+        pr <- p_bazowe()
         div(class = "karta sprawdz-karta",
           div(class = "gora", tags$b(tlumacz("ui_kol_para"))),
           div(chip(pa$dtm <= 3, tlumacz("ui_roznica_tm", pa$dtm)),
-              chip(!zle_c, if (zle_c) tlumacz("ui_mozliwy_fr") else tlumacz("ui_brak_fr")),
+              chip(pa$dimer_dg > pr$dg_dimer_max, tlumacz("ui_fr_dg", pa$dimer_dg)),
+              chip(pa$dimer3_dg > pr$dg_dimer3_max, tlumacz("ui_fr3_dg", pa$dimer3_dg)),
               chip(TRUE, sprintf("Ta ≈ %.1f °C", pa$ta))),
           if (!is.null(pa$rys) && pa$rys$ciag >= 4) tags$details(
             tags$summary(tlumacz("ui_pokaz_fr",
@@ -1201,7 +1225,7 @@ server <- function(input, output, session) {
           tabela_html(setNames(data.frame(
             sprintf("%s %s + %s %s", r$kolizje$gen_a, r$kolizje$starter_a,
                     r$kolizje$gen_b, r$kolizje$starter_b),
-            r$kolizje$ciag, r$kolizje$koniec3, stringsAsFactors = FALSE),
+            sprintf("%.1f", r$kolizje$dg), sprintf("%.1f", r$kolizje$dg3), stringsAsFactors = FALSE),
             c(tlumacz("ui_kol_startery"), tlumacz("ui_panel_kol_ciag"),
               tlumacz("ui_panel_kol_koniec3"))))),
         if (!is.null(r$krzyzowe)) (if (!nrow(r$krzyzowe))

@@ -109,6 +109,11 @@ domyslne <- function() list(
   wlasny_f = NULL, wlasny_r = NULL,      # własne startery 5'->3'
   preferuj_3 = FALSE,
   na = 50, mg = 1.5, dntp = 0.6, oligo = 50,  # warunki reakcji: mM, mM, mM, nM
+  # Progi struktur drugorzędowych, dG°(37 °C) w kcal/mol. Startera lub pary poniżej progu
+  # nie bierzemy. -9 dla dimerów podaje IDT jako granicę, od której dimer bywa kłopotliwy;
+  # dla dimerów obejmujących koniec 3' trzymamy ostrzejszy próg, bo tylko te polimeraza
+  # wydłuża i zamienia w produkt uboczny. Próg spinki jest nasz roboczy.
+  dg_dimer_max = -9, dg_dimer3_max = -5, dg_spinka_max = -3,
   # v0.5: granice eksonów = pozycje ostatniej zasady każdego eksonu (oprócz ostatniego)
   zlacza = NULL, exon_tryb = "brak",           # "brak", "miedzy" (granica między starterami), "na_zlaczu" (starter obejmuje granicę)
   zl_min5 = 7, zl_min3 = 4,                    # ile zasad startera po stronie 5' i 3' granicy (jak w Primer-BLAST)
@@ -172,8 +177,37 @@ kandydaci <- function(szablon, strona, p) {
   d
 }
 
-starter_ok <- function(s) {
-  !ma_hairpin(s) && max_komplementarnosc(s, s) < 8 && max_komplementarnosc(s, s, TRUE) < 4
+# Czy starter sam w sobie przejdzie: spinka i dimer z samym sobą muszą być na tyle niestabilne,
+# żeby w temperaturze reakcji się nie trzymały. Do wersji 1.0 liczyliśmy tu długość ciągu
+# komplementarnych zasad, co stawiało znak równości między GGGG a AAAA; teraz liczy się energia.
+starter_ok <- function(s, p = domyslne()) {
+  dg_spinka(s, na = p$na, mg = p$mg, dntp = p$dntp) > p$dg_spinka_max &&
+    dg_dimer(s, s, FALSE, p$na, p$mg, p$dntp) > p$dg_dimer_max &&
+    dg_dimer(s, s, TRUE, p$na, p$mg, p$dntp) > p$dg_dimer3_max
+}
+
+# Najdłuższa seria tej samej zasady (AAAA -> 4)
+najdluzsza_seria <- function(s) max(rle(strsplit(s, "")[[1]])$lengths)
+
+# Najdłuższe powtórzenie dwunukleotydu, w liczbie powtórzeń (ATATAT -> 3)
+powtorzenie_dinukleotydowe <- function(s) {
+  z <- strsplit(s, "")[[1]]; n <- length(z)
+  if (n < 4L) return(0L)
+  naj <- 0L
+  for (i in seq_len(n - 3L)) {
+    if (z[i] == z[i + 1L]) next                 # to byłaby seria, nie powtórzenie
+    k <- 1L
+    while (i + 2L * k + 1L <= n && z[i + 2L * k] == z[i] && z[i + 2L * k + 1L] == z[i + 1L])
+      k <- k + 1L
+    if (k > naj) naj <- k
+  }
+  if (naj < 2L) 0L else as.integer(naj)   # jedno wystąpienie to jeszcze nie powtórzenie
+}
+
+# Ile G i C w ostatnich `ile` zasadach od końca 3' (klamra GC; za dużo sprzyja niespecyficzności)
+gc_koniec3 <- function(s, ile = 5) {
+  ogon <- substr(s, max(1, nchar(s) - ile + 1), nchar(s))
+  nchar(gsub("[^GC]", "", ogon))
 }
 
 # --- v0.5: granice eksonów i izoformy ---------------------------------------------
@@ -226,10 +260,11 @@ zaprojektuj_startery <- function(wejscie, ...) {
   # Odwrócone zakresy trzeba złapać wprost. Bez tego dl_min = 30 i dl_max = 15 nie dawały
   # błędu, tylko po cichu inny wynik: w R zapis 30:15 liczy w dół, więc silnik projektował
   # startery dowolnej długości od 15 do 30 i ignorował to, o co prosił użytkownik.
-  for (z in list(c("dl_min", "dl_max"), c("tm_min", "tm_max"), c("gc_min", "gc_max")))
-    if (p[[z[1]]] > p[[z[2]]]) stop(tlumacz("blad_zakres_odwrocony", z[1], z[2]))
+  for (z in list(c("dl_min", "dl_max", "zakr_dlugosc"), c("tm_min", "tm_max", "zakr_tm"),
+                 c("gc_min", "gc_max", "zakr_gc")))
+    if (p[[z[1]]] > p[[z[2]]]) stop(tlumacz("blad_zakres_odwrocony", tlumacz(z[3])))
   if (length(p$produkt) == 2 && p$produkt[1] > p$produkt[2])
-    stop(tlumacz("blad_zakres_odwrocony", "produkt min", "produkt max"))
+    stop(tlumacz("blad_zakres_odwrocony", tlumacz("zakr_produkt")))
 
   if (!p$exon_tryb %in% c("brak", "miedzy", "na_zlaczu")) stop(tlumacz("blad_tryb_eksonow", p$exon_tryb))
   if (!p$izo_tryb %in% c("brak", "wszystkie")) stop(tlumacz("blad_tryb_izoform", p$izo_tryb))
@@ -309,7 +344,7 @@ zaprojektuj_startery <- function(wejscie, ...) {
   cache <- new.env()
   dobry <- function(s, wlasny) {
     if (!is.null(wlasny)) return(TRUE)
-    if (is.null(cache[[s]])) cache[[s]] <- starter_ok(s)
+    if (is.null(cache[[s]])) cache[[s]] <- starter_ok(s, p)
     cache[[s]]
   }
   wybrane <- list(); fs <- rs <- integer(0)
@@ -322,7 +357,8 @@ zaprojektuj_startery <- function(wejscie, ...) {
       if (anyNA(produkty_w_izoformach(x$seq, y$seq, izo))) next   # musi dać produkt w każdej izoformie
       diag$par_po_izoformach <- diag$par_po_izoformach + 1L
     }
-    if (max_komplementarnosc(x$seq, y$seq, TRUE) >= 4 || max_komplementarnosc(x$seq, y$seq) >= 8) next
+    if (dg_dimer(x$seq, y$seq, TRUE, p$na, p$mg, p$dntp) <= p$dg_dimer3_max ||
+        dg_dimer(x$seq, y$seq, FALSE, p$na, p$mg, p$dntp) <= p$dg_dimer_max) next
     fs <- c(fs, x$start); rs <- c(rs, y$koniec)
     wybrane[[length(wybrane) + 1]] <- data.frame(
       forward = x$seq, reverse = y$seq,
@@ -342,3 +378,6 @@ zaprojektuj_startery <- function(wejscie, ...) {
   attr(w, "diagnostyka") <- diag
   w
 }
+
+# Moduł termodynamiki korzysta z tablicy NN zdefiniowanej wyżej, więc ładujemy go dopiero tutaj.
+if (!exists("dg_dimer", mode = "function")) source("R/termodynamika.R")

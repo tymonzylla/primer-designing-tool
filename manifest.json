@@ -925,28 +925,28 @@
       "checksum": "92146c931271d1be56efe95856bce5b5"
     },
     "R/narzedzia.R": {
-      "checksum": "4adc3dec111ca8c2b722110e07c00a7d"
+      "checksum": "9350f06a818496f6ad3f5c837a3907b3"
     },
     "R/panel.R": {
-      "checksum": "a92ecc86bc8c8cd393a41563dbc2b43b"
+      "checksum": "d28f7278bb0d298e6213dabf8f51f1c0"
     },
     "R/pcr.R": {
       "checksum": "cf2b6977f4f7590cd5df8266b8e2fe03"
     },
     "R/primer_design.R": {
-      "checksum": "e3f2e437e65831996fb272038212dc1b"
+      "checksum": "c4462cefc2b18d333fbe4fa7c2e2b420"
     },
     "R/specificity.R": {
       "checksum": "aee2dccaee11c25c604118c81082e78c"
     },
     "R/teksty.R": {
-      "checksum": "1746951a5188ca9d864af5dedda4df0f"
+      "checksum": "3bb0598042df7c6ae2dbfa1ae9931c27"
     },
     "README.md": {
       "checksum": "134453ccf32c627652c4084e6ca89960"
     },
     "app.R": {
-      "checksum": "72412ce808d673bbefdf2e395ef522e3"
+      "checksum": "fd614fa74064e534dcdcf939a6f4ac50"
     },
     "data/przyklad.fasta": {
       "checksum": "56d8cd10752074111c7cb1f1f6c2fb96"
@@ -961,7 +961,7 @@
       "checksum": "74fd339583f8900978b2ec2c05ea6889"
     },
     "tests/test.R": {
-      "checksum": "b4cc03f2d92ec0009d64f88748b34657"
+      "checksum": "e41d6219b4387e5966196a8b5f2eb988"
     },
     "tests/test_app.R": {
       "checksum": "7db4c7faa3a44c3b8e7e76d0e2194200"
@@ -998,6 +998,15 @@
     },
     "tests/test_v05.R": {
       "checksum": "25041fb95dc360f0e46271c517f2cda9"
+    },
+    "R/termodynamika.R": {
+      "checksum": "29e7e9a666899d26534993280bf3b3f0"
+    },
+    "tests/dane/termo_ref.csv": {
+      "checksum": "feaf61fe01d3c6c06d1d2bfa7fd7bd97"
+    },
+    "tests/test_termo_struktury.R": {
+      "checksum": "f1c6ea97e3948d120db394f75d01409b"
     }
   },
   "users": null
