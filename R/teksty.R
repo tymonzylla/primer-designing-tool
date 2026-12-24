@@ -942,5 +942,8 @@ TEKSTY <- list(
   ui_blast_zakres_rid = list(
     pl = "Wynik odebrany po numerze RID, więc nie wiem, w jakiej bazie i dla jakiego organizmu zapytanie zostało uruchomione. Trafienie liczy się jako miejsce startu, gdy dopasowanie obejmuje koniec 3' startera i ma najwyżej 3 niedopasowania.",
     en = "The result was fetched by its RID, so the database and organism it was run against are not known here. A hit counts as a priming site when the alignment covers the primer's 3' end and has at most 3 mismatches."),
+  ui_blast_rid_ph = list(
+    pl = "np. JSP7ZE0X016",
+    en = "e.g. JSP7ZE0X016"),
   jedn_min_s = list(pl = "%d min %d s", en = "%d min %d s")
 )

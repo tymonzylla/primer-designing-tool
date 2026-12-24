@@ -281,7 +281,7 @@ normalizuj_wejscie <- function(x) {
   if (!nzchar(x)) stop(tlumacz("ui_blad_puste"))
   if (file.exists(x)) stop(tlumacz("ui_blad_plik"))
   if (grepl(RE_ACCESSION, x) && grepl(RE_GENOMOWE, toupper(x)))
-    stop("Podaj accession transkryptu (np. NM_002046), a nie całego chromosomu lub genomu.")
+    stop(tlumacz("blad_genom"))
   if (grepl("^[A-Za-z]{1,2}_?[0-9]{5,}(\\.[0-9]+)?$", x)) x <- toupper(x)
   x
 }
@@ -540,10 +540,10 @@ server <- function(input, output, session) {
     zz <- z
     observeEvent(input[[paste0("blast_reset_", zz)]], blast(NULL))
     observeEvent(input[[paste0("blast_start_", zz)]], uruchom_blast())
-    observeEvent(input[[paste0("blast_wznow_", zz)]], showModal(modalDialog(
+    observeEvent(input[[paste0("blast_wznow_", zz)]], { J(); showModal(modalDialog(
       title = tlumacz("ui_blast_modal"),
-      textInput("blast_rid", tlumacz("ui_blast_rid_pole"), placeholder = "np. JSP7ZE0X016"),
-      footer = tagList(modalButton(tlumacz("ui_anuluj")), actionButton("blast_rid_ok", tlumacz("ui_sprawdz"))))))
+      textInput("blast_rid", tlumacz("ui_blast_rid_pole"), placeholder = tlumacz("ui_blast_rid_ph")),
+      footer = tagList(modalButton(tlumacz("ui_anuluj")), actionButton("blast_rid_ok", tlumacz("ui_sprawdz"))))) })
   })
 
   # Startery podajemy wprost, dzięki czemu ten sam mechanizm obsługuje
