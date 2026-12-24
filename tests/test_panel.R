@@ -150,6 +150,7 @@ stopifnot(nrow(pp$wybrane) == 2, nrow(pp$krzyzowe) == 0,            # czystość
 cat("Silnik panelu OK\n")
 
 # --- 5. makieta NCBI: trzy geny z eksonami -------------------------------------------
+# dl_eksonow = NULL daje rekord bez adnotacji eksonów, jak rekordy przewidywane (XM_)
 rekord_gb <- function(nazwa, gen, seq, dl_eksonow, geneid) {
   n <- nchar(seq)
   od <- cumsum(c(1, head(dl_eksonow, -1))); do <- cumsum(dl_eksonow)
@@ -166,7 +167,7 @@ rekord_gb <- function(nazwa, gen, seq, dl_eksonow, geneid) {
     "FEATURES             Location/Qualifiers",
     cecha("gene", sprintf("1..%d", n), sprintf("/gene=\"%s\"", gen),
           sprintf("/db_xref=\"GeneID:%s\"", geneid)),
-    unlist(lapply(seq_along(od), function(i)
+    if (length(dl_eksonow)) unlist(lapply(seq_along(od), function(i)
       cecha("exon", sprintf("%d..%d", od[i], do[i]), sprintf("/gene=\"%s\"", gen)))),
     cecha("CDS", sprintf("21..%d", n - 30), sprintf("/gene=\"%s\"", gen)),
     "ORIGIN      ", linie_seq, "//")
@@ -177,7 +178,21 @@ geny_t <- data.frame(gen = c("GENA", "GENB", "GENC"), acc = c("NM_900001.1", "NM
 seq_t <- vapply(1:3, function(i) los(600, 7000 + i), "")
 rek_t <- lapply(1:3, function(i) rekord_gb(geny_t$acc[i], geny_t$gen[i], seq_t[i], c(150, 100, 150, 200), geny_t$geneid[i]))
 
+# GENC dostaje dodatkowo dwa rekordy przewidywane, które NCBI zwraca PRZED zatwierdzonym
+przewidywane <- data.frame(uid = c("303", "304"), acc = c("XM_900031.1", "XM_900032.1"),
+                           stringsAsFactors = FALSE)
+rek_xm <- lapply(1:2, function(i)
+  rekord_gb(przewidywane$acc[i], "GENC", los(600, 7100 + i), NULL, "9003"))
+
 makieta <- function(url) {
+  if (grepl("esummary", url) && grepl("db=nuccore", url)) {
+    id <- strsplit(sub("^.*[?&]id=", "", url), ",")[[1]]
+    acc <- c(setNames(sub("\\.[0-9]+$", "", geny_t$acc), geny_t$uid),
+             setNames(sub("\\.[0-9]+$", "", przewidywane$acc), przewidywane$uid))
+    return(c("<eSummaryResult>", sprintf(
+      "<DocSum><Id>%s</Id><Item Name=\"Caption\" Type=\"String\">%s</Item></DocSum>",
+      id, acc[id]), "</eSummaryResult>"))
+  }
   if (grepl("esearch", url)) {
     i <- which(vapply(geny_t$gen, function(g) grepl(paste0(g, "%5Bsym%5D|", g, "\\[sym\\]"), url), TRUE))
     return(if (length(i)) sprintf("<eSearchResult><IdList><Id>%s</Id></IdList></eSearchResult>", geny_t$geneid[i[1]])
@@ -190,20 +205,34 @@ makieta <- function(url) {
                           "</DocumentSummary></eSummaryResult>"), geny_t$gen[i]))
   }
   if (grepl("elink", url)) {
-    i <- match(sub("^.*[?&]id=", "", url), geny_t$geneid)
+    gid <- sub("^.*[?&]id=", "", url)
+    i <- match(gid, geny_t$geneid)
+    uid <- if (gid == "9003") c(przewidywane$uid, geny_t$uid[i]) else geny_t$uid[i]
     return(c("<eLinkResult><LinkSet><LinkSetDb>",
-             sprintf("<Link>\n<Id>%s</Id>\n</Link>", geny_t$uid[i]), "</LinkSetDb></LinkSet></eLinkResult>"))
+             sprintf("<Link>\n<Id>%s</Id>\n</Link>", uid), "</LinkSetDb></LinkSet></eLinkResult>"))
   }
   id <- strsplit(sub("^.*[?&]id=", "", url), ",")[[1]]
-  i <- match(id, geny_t$uid)
-  if (anyNA(i)) i <- match(id, sub("\\.[0-9]+$", "", geny_t$acc))
+  wszystkie <- c(rek_t, rek_xm)
+  klucze <- c(geny_t$uid, przewidywane$uid)
+  i <- match(id, klucze)
+  if (anyNA(i)) i <- match(id, sub("\\.[0-9]+$", "",  c(geny_t$acc, przewidywane$acc)))
   if (anyNA(i)) return("Error: nie ma takiego rekordu")
-  unlist(rek_t[i], use.names = FALSE)
+  unlist(wszystkie[i], use.names = FALSE)
 }
 pobierz_tekst <- makieta
 stopifnot(szukaj_genu("GENB", "9606")$geneid == "9002",
           wczytaj_transkrypt("NM_900003")$gene == "GENC",
-          length(parsuj_rekord_gb(rek_t[[1]])$zlacza) == 3)
+          length(parsuj_rekord_gb(rek_t[[1]])$zlacza) == 3,
+          nrow(parsuj_rekord_gb(rek_xm[[1]])$exony) == 0)      # rekord przewidywany: bez eksonów
+
+# Przy obcinaniu listy rekordy zatwierdzone muszą iść pierwsze. NCBI dla części genów
+# zwraca najpierw XM_ (bez adnotacji eksonów) i tak ginął transkrypt np. YWHAZ.
+stopifnot(identical(uporzadkuj_uid(c("303", "304", "203")), c("203", "303", "304")),
+          identical(uporzadkuj_uid(c("201", "202")), c("201", "202")))
+jeden <- pobierz_izoformy("9003", maks = 1)
+stopifnot(length(jeden) == 1, jeden[[1]]$nazwa == "NM_900003.1", length(jeden[[1]]$zlacza) == 3)
+wszystkie3 <- pobierz_izoformy("9003", maks = 8)
+stopifnot(length(wszystkie3) == 3, wybierz_transkrypt(wszystkie3)$nazwa == "NM_900003.1")
 
 # --- 6. cała zakładka --------------------------------------------------------------
 source("app.R", local = TRUE)

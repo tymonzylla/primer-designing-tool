@@ -919,7 +919,7 @@
   },
   "files": {
     "R/anotacje.R": {
-      "checksum": "b5dd514a0feb0186d88e2f65d67e95b3"
+      "checksum": "eecaa7c8d89684e41095591df9d9ae4f"
     },
     "R/blast.R": {
       "checksum": "fdd609073f0150930954e57f0feef96b"
@@ -976,7 +976,7 @@
       "checksum": "912753a79ddcf733400bd713dd8984ce"
     },
     "tests/test_panel.R": {
-      "checksum": "f0703d7cc5421b7d111803bfca14aa20"
+      "checksum": "9424e1a2fe611b566c746e0f4e555f9d"
     },
     "tests/test_pcr.R": {
       "checksum": "4c6edbd2ad3f7d937dec5531ef1e6c81"

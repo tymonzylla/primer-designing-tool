@@ -30,6 +30,10 @@ url_szukaj_genu <- function(symbol, taxid)
 url_opis_genu <- function(geneid)
   paste0(NCBI_URL, "esummary.fcgi?db=gene&tool=primer-designing-tool&id=", geneid)
 
+url_opisy_nuccore <- function(uid)
+  paste0(NCBI_URL, "esummary.fcgi?db=nuccore&tool=primer-designing-tool&id=",
+         paste(uid, collapse = ","))
+
 url_izoformy <- function(geneid)
   paste0(NCBI_URL, "elink.fcgi?dbfrom=gene&db=nuccore&linkname=gene_nuccore_refseqrna",
          "&tool=primer-designing-tool&id=", geneid)
@@ -194,12 +198,40 @@ wczytaj_transkrypt <- function(wejscie) {
        zlacza = integer(0), cds = NULL)
 }
 
+# Same nazwy rekordów po UID. esummary jest lekkie, więc da się o nie zapytać,
+# zanim ściągniemy pełne rekordy GenBank.
+nazwy_uid <- function(uid) {
+  xml <- paste(pobierz_tekst(url_opisy_nuccore(uid)), collapse = "\n")
+  kawalki <- strsplit(xml, "<DocSum>", fixed = TRUE)[[1]][-1]
+  if (!length(kawalki)) return(setNames(character(0), character(0)))
+  pole <- function(k, wzor) {
+    m <- regmatches(k, regexpr(wzor, k))
+    if (!length(m)) "" else sub(wzor, "\\1", m)
+  }
+  id <- vapply(kawalki, pole, "", "<Id>([0-9]+)</Id>", USE.NAMES = FALSE)
+  setNames(vapply(kawalki, pole, "", "Name=\"Caption\"[^>]*>([^<]*)<", USE.NAMES = FALSE), id)
+}
+
+# Rekordy zatwierdzone (NM_, potem NR_) na początek listy. Rekordy przewidywane (XM_, XR_)
+# nie mają adnotacji eksonów, a NCBI potrafi je zwrócić jako pierwsze — przy obcinaniu listy
+# wypychały wtedy te właściwe (tak ginął np. transkrypt YWHAZ).
+uporzadkuj_uid <- function(uid) {
+  nazwy <- tryCatch(nazwy_uid(uid), error = function(e) NULL)
+  if (is.null(nazwy) || !length(nazwy)) return(uid)
+  n <- unname(nazwy[uid])
+  ranga <- ifelse(is.na(n) | !nzchar(n), 3L,
+            ifelse(startsWith(n, "NM_"), 0L, ifelse(startsWith(n, "NR_"), 1L, 2L)))
+  uid[order(ranga, seq_along(uid))]
+}
+
 # Wszystkie transkrypty RefSeq danego genu (po GeneID), najwyżej `maks` sztuk
 pobierz_izoformy <- function(geneid, maks = 25) {
   xml <- paste(pobierz_tekst(url_izoformy(geneid)), collapse = "\n")
-  uid <- gsub("[^0-9]", "", regmatches(xml, gregexpr("<Link>\\s*<Id>[0-9]+</Id>", xml))[[1]])
+  uid <- unique(gsub("[^0-9]", "", regmatches(xml, gregexpr("<Link>\\s*<Id>[0-9]+</Id>", xml))[[1]]))
   if (!length(uid)) return(list())
-  parsuj_gb(pobierz_tekst(url_gb(head(unique(uid), maks))))
+  # dodatkowe zapytanie ma sens tylko wtedy, gdy i tak musimy listę przyciąć
+  if (length(uid) > maks) uid <- uporzadkuj_uid(uid)
+  parsuj_gb(pobierz_tekst(url_gb(head(uid, maks))))
 }
 
 # Nazwany wektor sekwencji: matryca na początku, potem pozostałe izoformy bez powtórzeń
