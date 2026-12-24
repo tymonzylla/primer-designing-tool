@@ -245,6 +245,13 @@ testServer(server, {
   stopifnot(grepl("Użyto transkryptu NM_999001.1", html(output$wyniki)))
   ustaw(session, start = 16, wejscie = "NIEMATAKIEGO")
   stopifnot(grepl("nie zna genu", wynik()$blad))
+  # nazwa genu działa też jako matryca w zakładce sprawdzania
+  r0 <- zaprojektuj_startery(izo_seq[["A"]], ile = 1)
+  ustaw(session, start = 16, sprawdz = 1, zakladka = "sprawdz", szablon2 = "TST1",
+        chk_f = r0$forward, chk_r = r0$reverse)
+  sp <- sprawdzenie()
+  stopifnot(is.null(sp$blad), sp$ma_szablon, sp$akcesja == "NM_999001.1",
+            sp$para$produkty$produkt_pz[1] == r0$produkt_pz)
 
   # zwykłe projektowanie bez tych opcji nadal działa
   ustaw(session, start = 10); r <- wynik()

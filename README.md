@@ -14,7 +14,7 @@ Projektowanie starterów PCR w R (base R + Shiny do aplikacji).
 - ogony 5′ z miejscami enzymów restrykcyjnych (klonowanie), kontrola cięć w produkcie,
 - warunki reakcji (Na⁺, Mg²⁺, dNTP, stężenie startera) i orientacyjne Ta,
 - wirtualny żel, kopiowanie sekwencji, eksport listy do zamówienia (CSV),
-- zakładka „Sprawdź własne": Tm, GC, spinki, dimery, stabilność końca 3′ i miejsca przyłączenia w matrycy,
+- zakładka „Sprawdź własne": Tm, GC, spinki, dimery, stabilność końca 3′, miejsca przyłączenia w matrycy (podanej tak samo: nazwą genu, accession albo sekwencją) i BLAST dla własnej pary,
 - eksony (v0.5): granice eksonów z adnotacji rekordu NCBI (albo wpisane ręcznie), tryby „granica eksonów między starterami" (omija gDNA) i „starter obejmuje granicę eksonów" (min. 7 zasad po stronie 5′ i 4 po stronie 3′), zaznaczenie granic na mapce i w widoku sekwencji,
 - kalkulator mieszaniny reakcyjnej i programu cykli (v0.7): objętości składników na reakcję i na wspólną mieszaninę z zapasem, czas wydłużania liczony z długości produktu, Ta i produkt brane z wybranej pary,
 - dwa języki (v0.9): cały interfejs i komunikaty po polsku i po angielsku, przełącznik PL / EN w rogu (adres `?lang=en`),

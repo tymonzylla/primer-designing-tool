@@ -261,6 +261,18 @@ zakres <- function(x, nazwa) {
   as.numeric(strsplit(x, "-")[[1]])
 }
 
+# Wejściem może być nazwa genu, numer accession albo sama sekwencja.
+# Dla nazwy genu szukamy go w NCBI i bierzemy jego transkrypt RefSeq.
+transkrypt_z_wejscia <- function(wej) {
+  if (!wyglada_na_gen(wej)) return(list(tr = wczytaj_transkrypt(wej), gen = NULL, rekordy = list()))
+  gen <- szukaj_genu(wej, "9606")
+  if (is.null(gen)) stop(tlumacz("ui_blad_brak_genu", wej))
+  rekordy <- pobierz_izoformy(gen$geneid)
+  tr <- wybierz_transkrypt(rekordy)
+  if (is.null(tr)) stop(tlumacz("ui_blad_brak_transkryptu", gen$nazwa))
+  list(tr = tr, gen = gen, rekordy = rekordy)
+}
+
 pusty_na_null <- function(x) if (nzchar(trimws(x))) trimws(x) else NULL
 
 # Silnik umie czytać pliki z dysku, więc w aplikacji dopuszczamy tylko sekwencję lub accession
@@ -561,13 +573,12 @@ server <- function(input, output, session) {
       r <- tryCatch(czysc_starter(input$chk_r, "reverse"), error = function(e) NULL)
       if (is.null(f) || is.null(r)) return(NULL)
       # jeśli podano matrycę jako accession, umiemy odsiać produkt zamierzony
-      akc <- trimws(input$szablon2)
-      akc <- if (grepl(RE_ACCESSION, akc)) toupper(akc) else NA_character_
-      prod <- NA_integer_
-      if (!is.na(akc)) {
-        sp <- tryCatch(sprawdzenie(), error = function(e) NULL)
-        if (!is.null(sp) && is.null(sp$blad) && !is.null(sp$para) && !is.null(sp$para$produkty) &&
-            nrow(sp$para$produkty)) prod <- as.integer(sp$para$produkty$produkt_pz[1])
+      akc <- NA_character_; prod <- NA_integer_
+      sp <- tryCatch(sprawdzenie(), error = function(e) NULL)
+      if (!is.null(sp) && is.null(sp$blad)) {
+        if (!is.null(sp$akcesja) && !is.na(sp$akcesja)) akc <- sp$akcesja
+        if (!is.null(sp$para) && !is.null(sp$para$produkty) && nrow(sp$para$produkty))
+          prod <- as.integer(sp$para$produkty$produkt_pz[1])
       }
       return(list(f = f, r = r, produkt = prod, akcesja = akc, skad = "sprawdz"))
     }
@@ -629,17 +640,8 @@ server <- function(input, output, session) {
                                 preferuj_3 = input$preferuj_3))
       ogon_f <- zbuduj_ogon(input$enz_f, input$klamra_f)
       ogon_r <- zbuduj_ogon(input$enz_r, input$klamra_r)
-      # Nazwa genu zamiast accession: szukamy genu w NCBI i bierzemy jego transkrypt.
-      gen <- NULL; rekordy_genu <- list()
-      if (wyglada_na_gen(wej)) {
-        gen <- szukaj_genu(wej, "9606")
-        if (is.null(gen)) stop(tlumacz("ui_blad_brak_genu", wej))
-        rekordy_genu <- pobierz_izoformy(gen$geneid)
-        tr <- wybierz_transkrypt(rekordy_genu)
-        if (is.null(tr)) stop(tlumacz("ui_blad_brak_transkryptu", gen$nazwa))
-      } else {
-        tr <- wczytaj_transkrypt(wej)
-      }
+      z <- transkrypt_z_wejscia(wej)
+      tr <- z$tr; gen <- z$gen; rekordy_genu <- z$rekordy
       szablon <- tr$seq
       if (nchar(szablon) > 20000) stop(tlumacz("ui_blad_20k"))
       if (p$ile < 1 || p$ile > 30) stop(tlumacz("ui_blad_ile"))
@@ -877,9 +879,11 @@ server <- function(input, output, session) {
       f <- if (nzchar(trimws(input$chk_f))) czysc_starter(input$chk_f, "forward")
       r <- if (nzchar(trimws(input$chk_r))) czysc_starter(input$chk_r, "reverse")
       if (is.null(f) && is.null(r)) stop(tlumacz("ui_blad_jeden_starter"))
-      szablon <- NULL
+      szablon <- NULL; akcesja2 <- NA_character_
       if (nzchar(trimws(input$szablon2))) {
-        szablon <- wczytaj_sekwencje(normalizuj_wejscie(input$szablon2))
+        z2 <- transkrypt_z_wejscia(normalizuj_wejscie(input$szablon2))
+        szablon <- z2$tr$seq
+        akcesja2 <- z2$tr$nazwa
         if (nchar(szablon) > 20000) stop(tlumacz("ui_blad_20k"))
       }
       opisz <- function(nazwa, s) if (!is.null(s))
@@ -894,7 +898,7 @@ server <- function(input, output, session) {
                      dimer = max_komplementarnosc(f, r), dimer3 = max_komplementarnosc(f, r, TRUE),
                      produkty = if (!is.null(szablon)) produkty_pary(st[[1]]$traf, st[[2]]$traf, nchar(f), nchar(r)))
       }
-      list(startery = st, para = para, ma_szablon = !is.null(szablon))
+      list(startery = st, para = para, ma_szablon = !is.null(szablon), akcesja = akcesja2)
     }, error = function(e) {
       tekst <- conditionMessage(e)
       if (grepl("cannot open", tekst)) tekst <- tlumacz("ui_blad_ncbi")
