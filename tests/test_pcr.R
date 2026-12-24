@@ -131,7 +131,7 @@ wej <- list(zakladka = "mieszanina", wejscie = seq_testowa, zastosowanie = "pcr"
   dl_min = 18, dl_max = 25, dl_opt = 20, ile = 5, gc_min = 40, gc_max = 60,
   zakres_f = "", zakres_r = "", wlasny_f = "", wlasny_r = "", preferuj_3 = FALSE,
   na = 50, mg = 1.5, dntp = 0.6, oligo = 50, szablon2 = "", chk_f = "", chk_r = "",
-  blast_baza = "refseq_select_rna", organizm = "9606", blast_email = "",
+  blast_baza = "refseq_select_rna", organizm = "9606", blast_email = "test@example.com",
   v_reakcji = 25, n_reakcji = 8, zapas = 10, cykli = 35, polimeraza = "taq",
   pcr_z_pary = FALSE, pcr_ta = 55, pcr_produkt = 500, start = 0, sprawdz = 0)
 ustaw <- function(session, ...) do.call(session$setInputs, modifyList(wej, list(...), keep.null = TRUE))

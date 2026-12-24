@@ -43,9 +43,21 @@ param <- function(...) {
 
 # Wysyła parę starterów jako jedno zapytanie (NCBI prosi, by łączyć krótkie zapytania).
 # Zwraca listę: rid (identyfikator) i rtoe (szacowany czas w sekundach — bywa mocno zawyżony).
+# Prosty test składni adresu: ma sens tylko taki, bo i tak nie sprawdzimy, czy adres istnieje.
+# Chodzi o to, żeby do NCBI nie poszło puste pole ani "a@b".
+poprawny_email <- function(x) {
+  x <- trimws(if (is.null(x)) "" else as.character(x))
+  length(x) == 1 && nzchar(x) &&
+    grepl("^[^[:space:]@]+@[^[:space:]@]+\\.[A-Za-z]{2,}$", x)
+}
+
 blast_wyslij <- function(forward, reverse, baza = "refseq_select_rna", taxid = "9606",
                          email = "", max_trafien = 100) {
   if (!baza %in% names(BLAST_BAZY_KLUCZE)) stop(tlumacz("blad_baza_blast", baza))
+  # NCBI wymaga adresu kontaktowego przy korzystaniu z BLAST URL API i blokuje adresy IP,
+  # które wysyłają zapytania bez niego. Bez tego pojedynczy użytkownik mógłby odciąć od BLAST
+  # wszystkich pozostałych, więc puste pole musi zatrzymać zapytanie, a nie je tylko osłabić.
+  if (!poprawny_email(email)) stop(tlumacz("blad_blast_email"))
   zapytanie <- paste0(">F\n", forward, "\n>R\n", reverse, "\n")
   adres <- paste0(BLAST_URL, "?", param(
     CMD = "Put", PROGRAM = "blastn", TASK = "blastn-short", DATABASE = baza,

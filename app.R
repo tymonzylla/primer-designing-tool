@@ -102,7 +102,7 @@ a.kopiuj:hover{border-color:var(--tusz);background:#f3f7f9}
 .werdykt.werd-odrzuc{background:#fbe8f1;color:var(--r)}
 .karta.werd-odrzuc{border-color:var(--r)}.karta.werd-uwaga{border-color:var(--ogon)}
 ul.powody{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--szary);line-height:1.5}
-ul.powody li{margin:2px 0}
+ul.powody li{margin:2px 0}\n.nieaktualne{border-color:var(--ogon);color:var(--ogon);font-weight:600;padding:12px 18px}
 .tab{border-collapse:collapse;font-size:13px;margin:8px 0}
 .tab th,.tab td{border-bottom:1px solid var(--linia);padding:4px 12px 4px 0;text-align:left}
 /* Długi komunikat bez spacji (np. adres) nie może rozpychać tabeli poza kartę.
@@ -132,6 +132,18 @@ ul.powody li{margin:2px 0}
 "
 
 skrypt <- "
+/* Ctrl+Enter w polu sekwencji uruchamia projektowanie. Sam Enter zostaje zwykla nowa linia,
+   bo w pole wkleja sie wieloliniowy FASTA. */
+document.addEventListener('keydown', function(e){
+  if(!(e.key==='Enter' && (e.ctrlKey||e.metaKey))) return;
+  var pole=e.target;
+  if(!pole || !pole.id) return;
+  var guzik=({wejscie:'start', chk_f:'sprawdz', chk_r:'sprawdz', szablon2:'sprawdz',
+              panel_geny:'panel_start'})[pole.id];
+  if(!guzik) return;
+  var b=document.getElementById(guzik);
+  if(b){e.preventDefault(); b.click();}
+});
 function kopiuj(b){navigator.clipboard.writeText(b.dataset.seq).then(function(){
   var t=b.dataset.etykieta||b.textContent;b.dataset.etykieta=t;b.textContent='Skopiowano';
   setTimeout(function(){b.textContent=t},1500)})}
@@ -257,7 +269,14 @@ ui <- function(request) {
       conditionalPanel("input.zakladka != 'mieszanina'",
         selectInput("organizm", tlumacz("ui_organizm"), width = "100%",
                     choices = c(setNames(names(blast_organizmy()), unname(blast_organizmy())),
+                                setNames("wlasny", tlumacz("ui_organizm_wlasny")),
                                 setNames("", tlumacz("ui_blast_bez_org")))),
+        # Lista gotowych organizmów nigdy nie będzie pełna (brakuje choćby świni, kury
+        # i Xenopusa), więc da się wpisać dowolny identyfikator taksonu z NCBI Taxonomy.
+        conditionalPanel("input.organizm == 'wlasny'",
+          textInput("taxid_wlasny", tlumacz("ui_taxid_wlasny"), width = "100%",
+                    placeholder = "9823"),
+          div(class = "opis", tlumacz("ui_taxid_opis"))),
         div(class = "opis", tlumacz("ui_organizm_opis"))),
 
       conditionalPanel("input.zakladka == 'mieszanina'",
@@ -318,7 +337,11 @@ zakres <- function(x, nazwa) {
 transkrypt_z_wejscia <- function(wej, maks = 25, taxid = "9606") {
   if (!wyglada_na_gen(wej)) return(list(tr = wczytaj_transkrypt(wej), gen = NULL, rekordy = list()))
   gen <- szukaj_genu(wej, taxid)
-  if (is.null(gen)) stop(tlumacz("ui_blad_brak_genu", wej))
+  # Krótkie wejście złożone z samych zasad wygląda i jak symbol genu (GATA, ACTA), i jak urwana
+  # sekwencja. Gdy NCBI takiego genu nie zna, komunikat o nieznanym genie jest mylący:
+  # użytkownik wkleił po prostu za mało sekwencji.
+  if (is.null(gen)) stop(if (!grepl("[^ACGTUacgtu]", wej))
+    tlumacz("ui_blad_za_krotka_sekwencja", nchar(wej)) else tlumacz("ui_blad_brak_genu", wej))
   rekordy <- pobierz_izoformy(gen$geneid, maks)
   tr <- wybierz_transkrypt(rekordy)
   if (is.null(tr)) stop(tlumacz("ui_blad_brak_transkryptu", gen$nazwa))
@@ -387,6 +410,10 @@ chip <- function(ok, tekst) span(class = paste("chip", if (ok) "ok" else "zle"),
 # Werdykt startera: stan -> klucz tekstu. Jawna mapa zamiast sklejania nazwy klucza, żeby
 # test słownika widział, że te teksty są używane.
 WERDYKT_TEKST <- c(ok = "ui_werdykt_ok", uwaga = "ui_werdykt_uwaga", odrzuc = "ui_werdykt_odrzuc")
+
+# Struktura ledwie stabilna wychodzi jako -0,04 kcal/mol, a sprintf pokazuje to jako "-0.0".
+# To wygląda na usterkę, więc tak małe wartości pokazujemy po prostu jako zero.
+dg_pokaz <- function(x) if (is.na(x) || abs(x) < 0.05) 0 else x
 
 tabela_html <- function(d) {
   tags$table(class = "tab",
@@ -596,11 +623,19 @@ tabela_porownawcza <- function(w, zl = integer(0)) {
     kolumna(tlumacz("ui_kol_gc_fr"), function(x, i) sprintf("%.0f / %.0f", x$gc_f, x$gc_r),
             function(x, i) x$gc_f),
     kolumna("Ta", function(x, i) x$ta))
+  # Para bez granicy eksonów między starterami powiela także DNA genomowe. Do wersji 1.0
+  # mówiła o tym dopiero karta wybranej pary, więc taka para mogła stać na pierwszym miejscu
+  # tabeli bez żadnego znaku ostrzegawczego.
   if (length(zl)) kol <- c(kol, list(kolumna(tlumacz("ui_granice"),
+    function(x, i) { n <- sum(zl >= x$start_f & zl < x$koniec_r)
+                     if (n == 0L) tlumacz("ui_granice_gdna") else as.character(n) },
     function(x, i) sum(zl >= x$start_f & zl < x$koniec_r))))
   if (!is.null(w$izo_ile)) kol <- c(kol, list(kolumna(tlumacz("ui_kol_izoformy"),
     function(x, i) sprintf("%d/%d", x$izo_ile, x$izo_razem), function(x, i) x$izo_ile)))
   if (!is.null(w$uboczne)) kol <- c(kol, list(kolumna(tlumacz("ui_kol_uboczne"), function(x, i) x$uboczne)))
+  # Ocena na końcu, bo to liczba pomocnicza: mówi, czemu lista jest w tej kolejności.
+  kol <- c(kol, list(kolumna(tlumacz("ui_kol_ocena"), function(x, i) sprintf("%.1f", x$kara),
+                             function(x, i) x$kara)))
   naglowek <- tags$tr(lapply(kol, function(k) tags$th(k$etykieta, onclick = "sortuj(this)")))
   wiersze <- lapply(seq_len(nrow(w)), function(i) {
     x <- w[i, ]
@@ -609,7 +644,11 @@ tabela_porownawcza <- function(w, zl = integer(0)) {
         tags$td(`data-v` = as.character(k$sortuj_po(x, i)), class = if (k$seq) "seq" else NULL,
                 as.character(k$tresc(x, i)))))
   })
-  div(class = "por-wrap", tags$table(class = "por", tags$thead(naglowek), tags$tbody(wiersze)))
+  tagList(
+    div(class = "por-wrap", tags$table(class = "por", tags$thead(naglowek), tags$tbody(wiersze))),
+    div(class = "opis", tlumacz("ui_por_kolejnosc"),
+        if (!is.null(w$uboczne)) paste0(" ", tlumacz("ui_por_uboczne")),
+        if (length(zl)) paste0(" ", tlumacz("ui_por_gdna"))))
 }
 
 legenda <- function() HTML(paste0("<div class='legenda'><i style='background:#0b7a75'></i>", tlumacz("ui_leg_f"),
@@ -627,7 +666,16 @@ server <- function(input, output, session) {
   J <- function() jezyk_ustaw(jez_sesji)
   # Jeden organizm na całą stronę; pusty ciąg znaczy "bez ograniczenia".
   # Gdy pola nie ma (np. w testach), trzymamy się człowieka jak dotąd.
-  organizm <- reactive(if (is.null(input$organizm)) "9606" else input$organizm)
+  # Zwraca identyfikator taksonu albo "" (bez ograniczenia do organizmu). Przy wyborze
+  # "własny" bierzemy wpisany numer; pusty traktujemy jak brak ograniczenia, a nie jak błąd,
+  # bo użytkownik dopiero zaczyna wpisywać.
+  organizm <- reactive({
+    o <- input$organizm
+    if (is.null(o)) return("9606")
+    if (!identical(o, "wlasny")) return(o)
+    t <- trimws(if (is.null(input$taxid_wlasny)) "" else input$taxid_wlasny)
+    if (grepl("^[0-9]{1,8}$", t)) t else ""
+  })
 
   # Przykłady z ekranu startowego wpisują wejście do pola, resztę robi zwykły przycisk.
   observeEvent(input$pr_gapdh, updateTextAreaInput(session, "wejscie", value = "GAPDH"))
@@ -752,6 +800,20 @@ server <- function(input, output, session) {
     blast(nowy)
   })
 
+  # Wszystko, co wpływa na wynik projektowania. Służy do rozpoznania, czy wyniki na ekranie
+  # pasują jeszcze do tego, co jest w polach: pokazywanie starterów GAPDH, gdy w polu stoi już
+  # ACTB, jest po prostu mylące.
+  POLA_WYNIKU <- c("wejscie", "baza", "organizm", "tm_min", "tm_opt", "tm_max", "tm_roznica",
+                   "dl_min", "dl_opt", "dl_max", "gc_min", "gc_max", "ile", "prod_min",
+                   "prod_max", "zakres_f", "zakres_r", "wlasny_f", "wlasny_r", "preferuj_3",
+                   "enz_f", "enz_r", "klamra_f", "klamra_r", "zlacza_reczne", "exon_tryb",
+                   "izo_tryb", "tylko_cds", "na", "mg", "dntp", "oligo")
+  sygnatura_wejscia <- function()
+    paste(vapply(POLA_WYNIKU, function(id) {
+      v <- input[[id]]
+      if (is.null(v)) "" else paste(as.character(v), collapse = "\u001f")
+    }, ""), collapse = "\u001e")
+
   # --- projektowanie
   wynik <- eventReactive(input$start, {
     J()
@@ -813,6 +875,7 @@ server <- function(input, output, session) {
       enz <- unique(c(input$enz_f, input$enz_r)); enz <- enz[nzchar(enz)]
       list(w = w, szablon = szablon, n = nchar(szablon), uwaga = uwaga, enz = enz, zl = zl,
            akcesja = tr$nazwa, diag = attr(w, "diagnostyka"), gen = gen, uzyty = tr$nazwa,
+           mane = isTRUE(tr$mane), sygnatura = sygnatura_wejscia(),
            izo = if (!is.null(izo)) tabela_izoform(tr, inne))
     }, error = function(e) {
       tekst <- conditionMessage(e)
@@ -833,18 +896,27 @@ server <- function(input, output, session) {
         actionLink("pr_tp53", tlumacz("ui_start_tp53")),
         actionLink("pr_losowa", tlumacz("ui_start_losowa")))))
     r <- wynik()
-    if (!is.null(r$blad)) return(div(class = "panel zle", r$blad))
-    if (!nrow(r$w)) return(div(class = "panel", div(class = "uwaga zle", r$uwaga), lejek(r$diag)))
+    nieaktualne <- !is.null(r$sygnatura) && !identical(r$sygnatura, sygnatura_wejscia())
+    pasek <- if (nieaktualne) div(class = "panel nieaktualne", tlumacz("ui_wyniki_nieaktualne"))
+    if (!is.null(r$blad)) return(tagList(pasek, div(class = "panel zle", r$blad)))
+    if (!nrow(r$w)) return(tagList(pasek, div(class = "panel", div(class = "uwaga zle", r$uwaga), lejek(r$diag))))
     tagList(
+      pasek,
       div(class = "mapa mapa-przewijana",
         div(class = "opis", paste(tlumacz("ui_matryca"), r$n, tlumacz("ui_mapa_opis"),
                                   if (length(r$zl)) tlumacz("ui_mapa_zlacza"))),
         mapka(r$w, r$n, r$zl)),
       if (!is.null(r$gen)) div(class = "mapa",
         div(class = "uwaga ok", tlumacz("ui_wybrany_transkrypt", r$uzyty, r$gen$nazwa,
-                                        r$gen$opis, r$gen$organizm))),
+                                        r$gen$opis, r$gen$organizm),
+            " ",
+            if (r$mane) tlumacz("ui_transkrypt_mane") else tlumacz("ui_transkrypt_bez_mane"))),
+      # Przy 25 izoformach (np. TP53) ta tabela spychała tabelę par poniżej ekranu, a jest
+      # materiałem do sprawdzenia, nie wynikiem. Krótkie listy zostają otwarte.
       if (!is.null(r$izo)) div(class = "mapa",
-        tags$b(tlumacz("ui_izoformy_genu", nrow(r$izo))), tabela_html(r$izo)),
+        if (nrow(r$izo) > 6)
+          tags$details(tags$summary(tlumacz("ui_izoformy_genu", nrow(r$izo))), tabela_html(r$izo))
+        else tagList(tags$b(tlumacz("ui_izoformy_genu", nrow(r$izo))), tabela_html(r$izo))),
       downloadButton("csv", tlumacz("ui_pobierz_csv")),
       tabela_porownawcza(r$w, r$zl),
       uiOutput("szczegoly"))
@@ -1115,9 +1187,9 @@ server <- function(input, output, session) {
               chip(a$gc >= 40 && a$gc <= 60, sprintf("GC %.1f%%", a$gc)),
               chip(a$tm >= 55 && a$tm <= 65, sprintf("Tm %.1f °C", a$tm)),
               chip(a$klamra && a$gc3 <= 3, tlumacz("ui_koniec3_opis", substr(a$seq, a$dl, a$dl), a$gc3)),
-              chip(a$spinka_dg > pr$dg_spinka_max, tlumacz("ui_spinka_dg", a$spinka_dg)),
-              chip(a$dimer_dg > pr$dg_dimer_max, tlumacz("ui_self_dg", a$dimer_dg)),
-              chip(a$dimer3_dg > pr$dg_dimer3_max, tlumacz("ui_self3_dg", a$dimer3_dg)),
+              chip(a$spinka_dg > pr$dg_spinka_max, tlumacz("ui_spinka_dg", dg_pokaz(a$spinka_dg))),
+              chip(a$dimer_dg > pr$dg_dimer_max, tlumacz("ui_self_dg", dg_pokaz(a$dimer_dg))),
+              chip(a$dimer3_dg > pr$dg_dimer3_max, tlumacz("ui_self3_dg", dg_pokaz(a$dimer3_dg))),
               chip(is.na(a$dg3) || a$dg3 > -9, tlumacz("ui_dg3", a$dg3)),
               if (a$seria >= 4) chip(a$seria < 5, tlumacz("ui_seria_zasad", a$seria)),
               if (a$dinukl >= 4) chip(FALSE, tlumacz("ui_dinukl_chip", a$dinukl))),
@@ -1131,8 +1203,8 @@ server <- function(input, output, session) {
         div(class = "karta sprawdz-karta",
           div(class = "gora", tags$b(tlumacz("ui_kol_para"))),
           div(chip(pa$dtm <= 3, tlumacz("ui_roznica_tm", pa$dtm)),
-              chip(pa$dimer_dg > pr$dg_dimer_max, tlumacz("ui_fr_dg", pa$dimer_dg)),
-              chip(pa$dimer3_dg > pr$dg_dimer3_max, tlumacz("ui_fr3_dg", pa$dimer3_dg)),
+              chip(pa$dimer_dg > pr$dg_dimer_max, tlumacz("ui_fr_dg", dg_pokaz(pa$dimer_dg))),
+              chip(pa$dimer3_dg > pr$dg_dimer3_max, tlumacz("ui_fr3_dg", dg_pokaz(pa$dimer3_dg))),
               chip(TRUE, sprintf("Ta ≈ %.1f °C", pa$ta))),
           if (!is.null(pa$rys) && pa$rys$ciag >= 4) tags$details(
             tags$summary(tlumacz("ui_pokaz_fr",

@@ -32,7 +32,7 @@ dom <- list(zakladka = "projekt", wejscie = sekw, zastosowanie = "pcr", baza = "
   zakres_f = "", zakres_r = "", wlasny_f = "", wlasny_r = "", preferuj_3 = FALSE,
   na = 50, mg = 1.5, dntp = 0.6, oligo = 50, szablon2 = "", chk_f = "", chk_r = "",
   exon_tryb = "brak", zlacza_reczne = "", izo_tryb = "brak", tylko_cds = FALSE,
-  organizm = "9606", blast_baza = "refseq_select_rna", blast_email = "",
+  organizm = "9606", blast_baza = "refseq_select_rna", blast_email = "test@example.com",
   panel_geny = "", panel_prod_min = 70, panel_prod_max = 250, panel_rozrzut = 2,
   panel_qpcr = TRUE, panel_multipleks = FALSE, panel_roznica = 40,
   v_reakcji = 25, n_reakcji = 1, zapas_proc = 10, polimeraza = "taq", cykli = 35,

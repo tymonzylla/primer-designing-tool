@@ -76,6 +76,10 @@ parsuj_rekord_gb <- function(linie) {
   }
   nazwa <- sub("\\s.*", "", pole("VERSION"))
   if (!nzchar(nazwa)) nazwa <- sub("\\s.*", "", pole("ACCESSION"))
+  # MANE Select: wspólny transkrypt referencyjny NCBI i Ensembl. Dla genu kodującego białko
+  # jest dokładnie jeden i to jego domyślnie wybieramy, żeby ten sam gen nie dostawał raz
+  # jednej, raz innej izoformy. NCBI zapisuje to w KEYWORDS.
+  mane <- any(grepl("MANE Select", linie[startsWith(linie, "KEYWORDS")], fixed = TRUE))
 
   # Cechy: nowa cecha zaczyna się 5 spacjami i nazwą typu, kontynuacje mają 21 spacji
   cechy <- list()
@@ -133,7 +137,7 @@ parsuj_rekord_gb <- function(linie) {
   }
   gen <- pierwsza("gene", "gene"); if (is.na(gen)) gen <- pierwsza("CDS", "gene")
   list(nazwa = nazwa, opis = opis, gene = gen, geneid = geneid, seq = seq,
-       exony = exony, zlacza = zlacza, cds = cds)
+       exony = exony, zlacza = zlacza, cds = cds, mane = mane)
 }
 
 # Plik z wieloma rekordami (rozdzielonymi linią "//") -> lista rekordów; pomija odpowiedzi bez rekordu
@@ -178,6 +182,11 @@ szukaj_genu <- function(symbol, taxid = "9606") {
 # Spośród transkryptów genu wybiera ten, od którego warto zacząć: najchętniej wariant 1 z NM_
 wybierz_transkrypt <- function(rek) {
   if (!length(rek)) return(NULL)
+  # Najpierw MANE Select - jeden ustalony transkrypt referencyjny na gen. Bez tego o wyborze
+  # decydowało, ile izoform akurat pobraliśmy, więc ten sam gen dostawał w zakładce "Projektuj"
+  # inny transkrypt niż w "Panelu wielu genów" (TP53: NM_001276760 kontra NM_001407264).
+  mane <- vapply(rek, function(x) isTRUE(x$mane), TRUE)
+  if (any(mane)) return(rek[[which(mane)[1]]])
   mrna <- vapply(rek, function(x) startsWith(x$nazwa, "NM_"), TRUE)
   kand <- if (any(mrna)) rek[mrna] else rek
   wariant1 <- vapply(kand, function(x) grepl("transcript variant 1[,.]", x$opis), TRUE)
@@ -221,7 +230,12 @@ uporzadkuj_uid <- function(uid) {
   n <- unname(nazwy[uid])
   ranga <- ifelse(is.na(n) | !nzchar(n), 3L,
             ifelse(startsWith(n, "NM_"), 0L, ifelse(startsWith(n, "NR_"), 1L, 2L)))
-  uid[order(ranga, seq_along(uid))]
+  # W obrębie rangi: rosnąco po numerze accession. Transkrypt referencyjny genu dostawał numer
+  # jako pierwszy, więc ma najniższy (TP53: NM_000546 przed NM_001126112). Dzięki temu rekord
+  # MANE trafia do pobieranej części listy nawet wtedy, gdy pobieramy tylko kilka izoform.
+  numer <- suppressWarnings(as.numeric(sub("^[A-Z]+_?", "", sub("\\..*$", "", n))))
+  numer[is.na(numer)] <- Inf
+  uid[order(ranga, numer, seq_along(uid))]
 }
 
 # Wszystkie transkrypty RefSeq danego genu (po GeneID), najwyżej `maks` sztuk
@@ -229,8 +243,9 @@ pobierz_izoformy <- function(geneid, maks = 25) {
   xml <- paste(pobierz_tekst(url_izoformy(geneid)), collapse = "\n")
   uid <- unique(gsub("[^0-9]", "", regmatches(xml, gregexpr("<Link>\\s*<Id>[0-9]+</Id>", xml))[[1]]))
   if (!length(uid)) return(list())
-  # dodatkowe zapytanie ma sens tylko wtedy, gdy i tak musimy listę przyciąć
-  if (length(uid) > maks) uid <- uporzadkuj_uid(uid)
+  # Porządkujemy zawsze, nie tylko przy przycinaniu listy. Wcześniej kolejność zależała od tego,
+  # ile izoform pobieramy, a to właśnie różniło wynik między zakładkami.
+  uid <- uporzadkuj_uid(uid)
   parsuj_gb(pobierz_tekst(url_gb(head(uid, maks))))
 }
 

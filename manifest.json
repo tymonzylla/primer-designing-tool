@@ -919,10 +919,10 @@
   },
   "files": {
     "R/anotacje.R": {
-      "checksum": "eecaa7c8d89684e41095591df9d9ae4f"
+      "checksum": "42fd02c1d9bdf7b43ad1fc72bef2e47c"
     },
     "R/blast.R": {
-      "checksum": "92146c931271d1be56efe95856bce5b5"
+      "checksum": "4d873c81d281882f713e928ef1e26a45"
     },
     "R/narzedzia.R": {
       "checksum": "30b7019dce327a8014befa6b5dbdf660"
@@ -940,13 +940,13 @@
       "checksum": "aee2dccaee11c25c604118c81082e78c"
     },
     "R/teksty.R": {
-      "checksum": "959c4fedb527d0b8b9ab5e7e0b1d3c79"
+      "checksum": "a102dae508104708aa854602680e4e11"
     },
     "README.md": {
-      "checksum": "134453ccf32c627652c4084e6ca89960"
+      "checksum": "b489b172da19b93ac4c7fd139e3f3e84"
     },
     "app.R": {
-      "checksum": "a92fe3d1661fbc6f21905e952bdb7ff7"
+      "checksum": "3bd6e9c363e59f731fdb0d7ec4ecf680"
     },
     "data/przyklad.fasta": {
       "checksum": "56d8cd10752074111c7cb1f1f6c2fb96"
@@ -967,7 +967,7 @@
       "checksum": "7db4c7faa3a44c3b8e7e76d0e2194200"
     },
     "tests/test_blast.R": {
-      "checksum": "b11091ec32bcafc42cb0ba6bd86277e5"
+      "checksum": "dbe9da286410d8a90d8d8269d8e35da0"
     },
     "tests/test_diagnostyka.R": {
       "checksum": "10d414c66b635a07de77b2b13b016272"
@@ -979,13 +979,13 @@
       "checksum": "912753a79ddcf733400bd713dd8984ce"
     },
     "tests/test_odpornosc.R": {
-      "checksum": "58821d84847d9967ca223d8930d64450"
+      "checksum": "5dbe29ceda83597bced7348c85d2a049"
     },
     "tests/test_panel.R": {
       "checksum": "595fc3fda437327f42ac5a46afb43fc0"
     },
     "tests/test_pcr.R": {
-      "checksum": "34b9c5e3a43a27905c408f39d74026aa"
+      "checksum": "c5ad0d64e4834206d3301d7e5f53153e"
     },
     "tests/test_teksty.R": {
       "checksum": "e617e8a09daad5b3c4355ffcaf24a324"
@@ -997,7 +997,7 @@
       "checksum": "248f00cb8649eb5fb862f621f722e614"
     },
     "tests/test_v05.R": {
-      "checksum": "25041fb95dc360f0e46271c517f2cda9"
+      "checksum": "8249dd10bfb07ff5a50c43579241abc4"
     },
     "R/termodynamika.R": {
       "checksum": "29e7e9a666899d26534993280bf3b3f0"

@@ -21,12 +21,26 @@ stopifnot(grepl("CMD=Put", u), grepl("PROGRAM=blastn", u), grepl("TASK=blastn-sh
           grepl("email=a%40b.pl", u), grepl("%3EF", u), grepl("CCATGGGGAAGGTGAAGGTC", u))
 # bez organizmu nie wysyłamy pustego ENTREZ_QUERY
 log_url <- character(0)
-invisible(blast_wyslij("ACGTACGTACGTACGTACGT", "TGCATGCATGCATGCATGCA", "nt", "", ""))
-stopifnot(!grepl("ENTREZ_QUERY", log_url[1]), !grepl("email=", log_url[1]), grepl("DATABASE=nt", log_url[1]))
-stopifnot(inherits(try(blast_wyslij("A", "C", "zla_baza"), silent = TRUE), "try-error"))
+invisible(blast_wyslij("ACGTACGTACGTACGTACGT", "TGCATGCATGCATGCATGCA", "nt", "", "a@b.pl"))
+stopifnot(!grepl("ENTREZ_QUERY", log_url[1]), grepl("DATABASE=nt", log_url[1]))
+stopifnot(inherits(try(blast_wyslij("A", "C", "zla_baza", "9606", "a@b.pl"), silent = TRUE), "try-error"))
+
+# --- adres kontaktowy jest wymagany ---------------------------------------------------------
+# NCBI blokuje adresy IP wysyłające zapytania bez kontaktu, więc jeden użytkownik bez e-maila
+# mógłby odciąć od BLAST wszystkich pozostałych. Puste pole musi zatrzymać zapytanie.
+stopifnot(poprawny_email("tymon.zylla@gmail.com"), poprawny_email(" a@b.pl "),
+          !poprawny_email(""), !poprawny_email(NULL), !poprawny_email(NA),
+          !poprawny_email("a@b"), !poprawny_email("brak"), !poprawny_email("a b@c.pl"),
+          !poprawny_email("a@@b.pl"))
+log_url <- character(0)
+for (zly in list("", "   ", "nie-jest-mailem", "a@b")) {
+  e <- try(blast_wyslij("ACGTACGTACGTACGTACGT", "TGCATGCATGCATGCATGCA", "nt", "", zly), silent = TRUE)
+  stopifnot(inherits(e, "try-error"))
+}
+stopifnot(length(log_url) == 0)      # żadne z tych zapytań nie poszło do NCBI
 # odmowa NCBI
 blast_pobierz <- function(...) "<p>Message ID#99 Error: CPU usage limit exceeded</p>"
-e <- try(blast_wyslij("A", "C"), silent = TRUE)
+e <- try(blast_wyslij("A", "C", "nt", "9606", "a@b.pl"), silent = TRUE)
 stopifnot(inherits(e, "try-error"), grepl("Message ID#99", e))
 blast_pobierz <- makieta
 stopifnot(blast_status("ABCD1234567") == "WAITING")
@@ -119,7 +133,7 @@ wej <- list(zakladka = "sprawdz", wejscie = seq_t, zastosowanie = "pcr", baza = 
   dl_min = 18, dl_max = 25, dl_opt = 20, ile = 5, gc_min = 40, gc_max = 60,
   zakres_f = "", zakres_r = "", wlasny_f = "", wlasny_r = "", preferuj_3 = FALSE,
   na = 50, mg = 1.5, dntp = 0.6, oligo = 50, szablon2 = "", chk_f = "", chk_r = "",
-  blast_baza = "refseq_select_rna", organizm = "9606", blast_email = "",
+  blast_baza = "refseq_select_rna", organizm = "9606", blast_email = "test@example.com",
   v_reakcji = 25, n_reakcji = 8, zapas = 10, cykli = 35, polimeraza = "taq",
   pcr_z_pary = FALSE, pcr_ta = 55, pcr_produkt = 500, start = 0, sprawdz = 0)
 ustaw <- function(session, ...) do.call(session$setInputs, modifyList(wej, list(...), keep.null = TRUE))
@@ -149,6 +163,14 @@ testServer(server, {
   stopifnot(grepl("blast.ncbi.nlm.nih.gov/Blast.cgi?CMD=Get&amp;RID=TEST1234567", h, fixed = TRUE),
             grepl("Otwórz na stronie NCBI", h))
   cat("  (zakładka sprawdzania: OK)\n")
+
+  # Puste pole e-maila zatrzymuje zapytanie i mówi dlaczego, zamiast iść do NCBI bez kontaktu.
+  # Ten sprawdzian jest na końcu, bo nadpisuje stan BLAST-a błędem.
+  ustaw(session, sprawdz = 9, chk_f = "CCATGGGGAAGGTGAAGGTC", chk_r = "AAATGAGCCCCAGCCTTCTC",
+        blast_email = "")
+  session$setInputs(blast_start_sprawdz = 9)
+  st <- blast()
+  stopifnot(!is.null(st$blad), grepl("e-mail", st$blad), is.null(st$rid))
 })
 
 # adres wyniku na stronie NCBI

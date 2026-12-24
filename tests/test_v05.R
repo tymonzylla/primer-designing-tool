@@ -258,3 +258,40 @@ testServer(server, {
   stopifnot(is.null(r$blad), is.null(r$izo), length(r$zl) == 3, !grepl("Izoformy genu", html(output$wyniki)))
 })
 cat("Testy v0.5 OK\n")
+
+# --- wybór transkryptu: MANE Select decyduje -----------------------------------------------
+# Do wersji 1.0 o wyborze decydowało, ile izoform akurat pobraliśmy, więc ten sam gen dostawał
+# w zakładce "Projektuj" inny transkrypt niż w "Panelu wielu genów".
+rekord_gb <- function(acc, opis, mane, seq = "atgcatgcatgcatgcatgc") {
+  c(sprintf("LOCUS       %s               %d bp    mRNA    linear   PRI 01-JAN-2026", acc, nchar(seq)),
+    sprintf("DEFINITION  %s", opis),
+    sprintf("ACCESSION   %s", sub("\\..*$", "", acc)),
+    sprintf("VERSION     %s", acc),
+    if (mane) "KEYWORDS    RefSeq; MANE Select." else "KEYWORDS    RefSeq.",
+    "FEATURES             Location/Qualifiers",
+    "     source          1..20",
+    "ORIGIN      ",
+    sprintf("        1 %s", seq),
+    "//")
+}
+r_mane  <- parsuj_rekord_gb(rekord_gb("NM_000546.6", "Homo sapiens TP53, transcript variant 4", TRUE))
+r_zwykly <- parsuj_rekord_gb(rekord_gb("NM_001126112.3", "Homo sapiens TP53, transcript variant 1", FALSE))
+stopifnot(isTRUE(r_mane$mane), !isTRUE(r_zwykly$mane))
+# MANE wygrywa nawet wtedy, gdy stoi dalej na liście i gdy inny rekord jest "transcript variant 1"
+stopifnot(wybierz_transkrypt(list(r_zwykly, r_mane))$nazwa == "NM_000546.6",
+          wybierz_transkrypt(list(r_mane, r_zwykly))$nazwa == "NM_000546.6")
+# Bez MANE wracamy do dawnej reguły: NM_ i wariant 1
+stopifnot(wybierz_transkrypt(list(
+  parsuj_rekord_gb(rekord_gb("XM_999999.1", "PREDICTED: something", FALSE)),
+  r_zwykly))$nazwa == "NM_001126112.3")
+
+# Porządkowanie UID: NM_ przed NR_ przed XM_, a wewnątrz rangi rosnąco po numerze accession.
+# Dzięki temu rekord referencyjny (najniższy numer) trafia do pobieranej części listy.
+local({
+  mapa <- c(`11` = "XM_005260.4", `12` = "NM_001126112.3", `13` = "NM_000546.6", `14` = "NR_123456.1")
+  nazwy_uid <<- function(uid) mapa[uid]
+  on.exit(rm(nazwy_uid, envir = globalenv()))
+  stopifnot(identical(uporzadkuj_uid(c("11", "12", "13", "14")),
+                      c("13", "12", "14", "11")))
+})
+cat("Testy wyboru transkryptu OK\n")
