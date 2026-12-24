@@ -19,8 +19,8 @@ blast_bazy <- function() setNames(vapply(BLAST_BAZY_KLUCZE, tlumacz, ""), names(
 
 # Najczęstsze organizmy; wartość to identyfikator taksonomiczny NCBI
 BLAST_ORGANIZMY_KLUCZE <- c("9606" = "org_czlowiek", "10090" = "org_mysz", "10116" = "org_szczur",
-  "7227" = "org_muszka", "6239" = "org_nicien", "4932" = "org_drozdze", "562" = "org_ecoli",
-  "3702" = "org_rzodkiewnik")
+  "7955" = "org_danio", "7227" = "org_muszka", "6239" = "org_nicien", "4932" = "org_drozdze",
+  "562" = "org_ecoli", "3702" = "org_rzodkiewnik")
 blast_organizmy <- function()
   setNames(vapply(BLAST_ORGANIZMY_KLUCZE, tlumacz, ""), names(BLAST_ORGANIZMY_KLUCZE))
 

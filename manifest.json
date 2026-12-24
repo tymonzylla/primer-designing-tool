@@ -922,13 +922,13 @@
       "checksum": "eecaa7c8d89684e41095591df9d9ae4f"
     },
     "R/blast.R": {
-      "checksum": "fdd609073f0150930954e57f0feef96b"
+      "checksum": "e0f942283f5b9f43471282ad70ca2905"
     },
     "R/narzedzia.R": {
-      "checksum": "072a85a9f3f0aa49a645adb770947409"
+      "checksum": "1f46a9487b3af39151b86eaf568bc2b5"
     },
     "R/panel.R": {
-      "checksum": "9e3a2661ca267889f674e024a8d91b4a"
+      "checksum": "a92ecc86bc8c8cd393a41563dbc2b43b"
     },
     "R/pcr.R": {
       "checksum": "9ae35dd39a54e4205ff6ca0c637b3a39"
@@ -940,13 +940,13 @@
       "checksum": "54affd9ecfba851b01dc58b9bc261100"
     },
     "R/teksty.R": {
-      "checksum": "02a1d8e984f630de9573bb21c28ad740"
+      "checksum": "d397620824e7857e9f5cc5626ffd0d2d"
     },
     "README.md": {
-      "checksum": "45cc070acc75dfb936305ce381a86020"
+      "checksum": "0498e6ea076ce11e929c8dcadf304fa4"
     },
     "app.R": {
-      "checksum": "4c1bafb8f9aab3084cb71d60e4714030"
+      "checksum": "9bab04d8477f7956dc9314cb6c9b653f"
     },
     "data/przyklad.fasta": {
       "checksum": "56d8cd10752074111c7cb1f1f6c2fb96"
@@ -964,7 +964,7 @@
       "checksum": "7db4c7faa3a44c3b8e7e76d0e2194200"
     },
     "tests/test_blast.R": {
-      "checksum": "fa6628c385cf2b2fd62cb7a6c84d93e0"
+      "checksum": "2632a2a92869dc66b1d64ee4bbc36340"
     },
     "tests/test_diagnostyka.R": {
       "checksum": "10d414c66b635a07de77b2b13b016272"
@@ -976,10 +976,10 @@
       "checksum": "912753a79ddcf733400bd713dd8984ce"
     },
     "tests/test_panel.R": {
-      "checksum": "9424e1a2fe611b566c746e0f4e555f9d"
+      "checksum": "f5191b77548fb0e906a13aa5b2dcd52c"
     },
     "tests/test_pcr.R": {
-      "checksum": "4c6edbd2ad3f7d937dec5531ef1e6c81"
+      "checksum": "72e6e2b59bdf4d17b3f7dde0c191b268"
     },
     "tests/test_teksty.R": {
       "checksum": "7d10d49d5622919eb9edf8458df0825f"

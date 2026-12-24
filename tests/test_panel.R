@@ -184,7 +184,9 @@ przewidywane <- data.frame(uid = c("303", "304"), acc = c("XM_900031.1", "XM_900
 rek_xm <- lapply(1:2, function(i)
   rekord_gb(przewidywane$acc[i], "GENC", los(600, 7100 + i), NULL, "9003"))
 
+widziane_url <- character(0)
 makieta <- function(url) {
+  widziane_url <<- c(widziane_url, url)
   if (grepl("esummary", url) && grepl("db=nuccore", url)) {
     id <- strsplit(sub("^.*[?&]id=", "", url), ",")[[1]]
     acc <- c(setNames(sub("\\.[0-9]+$", "", geny_t$acc), geny_t$uid),
@@ -239,6 +241,7 @@ source("app.R", local = TRUE)
 pobierz_tekst <- makieta                  # app.R wczytało anotacje.R jeszcze raz
 domyslne_wej <- list(zakladka = "panel", panel_geny = "GENA\nGENB\nGENC",
   panel_prod_min = 70, panel_prod_max = 400, panel_rozrzut = 2, panel_qpcr = TRUE,
+  panel_multipleks = FALSE, panel_roznica = PANEL_MIN_ROZNICA_PZ, organizm = "9606",
   na = 50, mg = 1.5, dntp = 0.6, oligo = 50)
 ustaw <- function(session, ...) do.call(session$setInputs, modifyList(domyslne_wej, list(...), keep.null = TRUE))
 
@@ -293,6 +296,32 @@ testServer(server, {
   stopifnot(grepl("Dla żadnego", panel_dane()$blad))
   ustaw(session, panel_start = 8, panel_geny = "GENA", panel_prod_min = NA)
   stopifnot(grepl("parametry liczbowe", panel_dane()$blad))
+
+  # wybrany organizm musi trafić do zapytania o gen, inaczej mysi Gapdh dałby ludzki transkrypt
+  widziane_url <<- character(0)
+  ustaw(session, panel_start = 10, panel_geny = "GENA", organizm = "10090")
+  panel_dane()
+  stopifnot(any(grepl("txid10090", widziane_url)), !any(grepl("txid9606", widziane_url)))
+  widziane_url <<- character(0)
+  ustaw(session, panel_start = 11, panel_geny = "GENA", organizm = "")
+  panel_dane()
+  stopifnot(length(widziane_url) > 0, !any(grepl("txid", widziane_url)))   # bez ograniczenia
+
+  # multipleks: produkty muszą dać się rozróżnić, a sklejenia stają się warunkiem
+  ustaw(session, panel_start = 12, panel_geny = "GENA\nGENB\nGENC",
+        panel_multipleks = TRUE, panel_roznica = 40)
+  r <- panel_dane()
+  stopifnot(is.null(r$blad), isTRUE(r$multipleks))
+  if (!is.null(r$wybrane) && nrow(r$wybrane) > 1) {
+    d <- r$wybrane$produkt_pz
+    stopifnot(all(outer(d, d, function(a, b) a == b | rozroznialne(a, b, 40))))
+    stopifnot(nrow(r$kolizje) == 0)                 # w jednej probówce to warunek, nie preferencja
+    stopifnot(grepl("Multipleks", html(output$panel_wynik)),
+              grepl("<svg", html(output$panel_wynik)))
+  }
+  # ten sam zestaw bez multipleksu nie gubi genów
+  ustaw(session, panel_start = 13, panel_multipleks = FALSE)
+  stopifnot(nrow(panel_dane()$wybrane) == 3)
 
   # CSV do zamówienia: dwa wiersze na gen
   ustaw(session, panel_start = 9, panel_geny = "GENA\nGENB", panel_qpcr = TRUE)

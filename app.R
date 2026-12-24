@@ -5,6 +5,8 @@
 # UWAGA 2: nie mieszaj w jednym napisie polskich liter z zapisem \uXXXX ("reakcję (µl)").
 # R przy takim mieszaniu przelicza napis na kodowanie systemu już na etapie wczytywania pliku
 # i polskie litery się psują. Znaki specjalne wpisuj wprost: µ, °, ×, ∞.
+# UWAGA 3: cały arkusz stylów i skrypt siedzą w napisach R w cudzysłowach, więc w komentarzach
+# CSS i JS nie wstawiaj znaku " — zamyka napis i plik przestaje się parsować. Używaj apostrofu.
 if (!isTRUE(l10n_info()[["UTF-8"]])) {
   for (loc in c("C.UTF-8", "en_US.UTF-8", "pl_PL.UTF-8"))
     if (nzchar(suppressWarnings(Sys.setlocale("LC_ALL", loc)))) break
@@ -79,6 +81,7 @@ summary{display:list-item;cursor:pointer;margin:8px 0 14px;font-weight:600}
 .kolumny{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:18px;margin-bottom:14px}
 @media(max-width:700px){.kolumny{grid-template-columns:1fr}}
 .zel svg{width:190px;max-width:100%}
+.zel-panelu svg{width:300px;max-width:100%}
 .widok-seq{overflow-x:auto;background:#f7fafb;border:1px solid var(--linia);border-radius:6px;padding:10px;font-family:'IBM Plex Mono',monospace;font-size:14px;line-height:1.75}
 .wiersz{white-space:nowrap}
 .nr{display:inline-block;width:52px;margin-right:12px;text-align:right;color:var(--szary);user-select:none}
@@ -92,8 +95,10 @@ summary{display:list-item;cursor:pointer;margin:8px 0 14px;font-weight:600}
 .chip.ok{border-color:var(--f)}.chip.zle{border-color:var(--r);color:var(--r)}
 .tab{border-collapse:collapse;font-size:13px;margin:8px 0}
 .tab th,.tab td{border-bottom:1px solid var(--linia);padding:4px 12px 4px 0;text-align:left}
-/* długi komunikat bez spacji (np. adres) nie może rozpychać tabeli poza kartę */
-.tab td{overflow-wrap:anywhere}
+/* Długi komunikat bez spacji (np. adres) nie może rozpychać tabeli poza kartę.
+   Wartość break-word, a nie anywhere: ta druga pozwala przeglądarce ścisnąć kolumnę
+   do jednego znaku i łamie wtedy nawet krótkie nazwy w rodzaju Hprt1. */
+.tab td{overflow-wrap:break-word}
 .sprawdz-karta{margin-bottom:14px}
 .por-wrap{overflow-x:auto;margin-top:14px}
 .por{border-collapse:collapse;width:100%;font-size:13px;background:var(--biel);border:1px solid var(--linia);border-radius:8px}
@@ -197,9 +202,6 @@ ui <- function(request) {
           div(class = "opis", tlumacz("ui_blast_opis1")),
           selectInput("blast_baza", tlumacz("ui_blast_baza"), width = "100%",
                       choices = setNames(names(blast_bazy()), unname(blast_bazy()))),
-          selectInput("blast_organizm", tlumacz("ui_blast_organizm"), width = "100%",
-                      choices = c(setNames(names(blast_organizmy()), unname(blast_organizmy())),
-                                  setNames("", tlumacz("ui_blast_bez_org")))),
           textInput("blast_email", tlumacz("ui_blast_email"), width = "100%",
                     placeholder = "nazwa@example.com"),
           div(class = "opis", tlumacz("ui_blast_opis2"))),
@@ -232,7 +234,19 @@ ui <- function(request) {
           liczba("panel_prod_max", tlumacz("ui_prod_max"), 250),
           liczba("panel_rozrzut", tlumacz("ui_panel_rozrzut"), 2)),
         checkboxInput("panel_qpcr", tlumacz("ui_panel_qpcr"), TRUE),
+        checkboxInput("panel_multipleks", tlumacz("ui_panel_multipleks"), FALSE),
+        conditionalPanel("input.panel_multipleks",
+          liczba("panel_roznica", tlumacz("ui_panel_roznica"), PANEL_MIN_ROZNICA_PZ),
+          div(class = "opis", tlumacz("ui_panel_multipleks_opis"))),
         div(class = "opis", tlumacz("ui_panel_opis", PANEL_MAKS_GENOW))),
+
+      # Jeden wybór organizmu na całą stronę: rozstrzyga, w czyim genomie szukamy nazwy genu
+      # i do czego ogranicza się BLAST. Nie dotyczy tylko kalkulatora mieszaniny.
+      conditionalPanel("input.zakladka != 'mieszanina'",
+        selectInput("organizm", tlumacz("ui_organizm"), width = "100%",
+                    choices = c(setNames(names(blast_organizmy()), unname(blast_organizmy())),
+                                setNames("", tlumacz("ui_blast_bez_org")))),
+        div(class = "opis", tlumacz("ui_organizm_opis"))),
 
       conditionalPanel("input.zakladka == 'mieszanina'",
         div(class = "dwa",
@@ -289,9 +303,9 @@ zakres <- function(x, nazwa) {
 # Dla nazwy genu szukamy go w NCBI i bierzemy jego transkrypt RefSeq.
 # maks: ile rekordów genu pobrać. W panelu bierzemy mniej, bo genów jest wiele,
 # a interesuje nas tylko transkrypt wiodący.
-transkrypt_z_wejscia <- function(wej, maks = 25) {
+transkrypt_z_wejscia <- function(wej, maks = 25, taxid = "9606") {
   if (!wyglada_na_gen(wej)) return(list(tr = wczytaj_transkrypt(wej), gen = NULL, rekordy = list()))
-  gen <- szukaj_genu(wej, "9606")
+  gen <- szukaj_genu(wej, taxid)
   if (is.null(gen)) stop(tlumacz("ui_blad_brak_genu", wej))
   rekordy <- pobierz_izoformy(gen$geneid, maks)
   tr <- wybierz_transkrypt(rekordy)
@@ -551,6 +565,9 @@ server <- function(input, output, session) {
   # ktory sklada teksty. W Shiny kod jednej sesji wykonuje sie w calosci przed kolejna, wiec to wystarcza.
   jez_sesji <- jezyk_ustaw(parseQueryString(isolate(session$clientData$url_search))$lang)
   J <- function() jezyk_ustaw(jez_sesji)
+  # Jeden organizm na całą stronę; pusty ciąg znaczy "bez ograniczenia".
+  # Gdy pola nie ma (np. w testach), trzymamy się człowieka jak dotąd.
+  organizm <- reactive(if (is.null(input$organizm)) "9606" else input$organizm)
 
   # Przykłady z ekranu startowego wpisują wejście do pola, resztę robi zwykły przycisk.
   observeEvent(input$pr_gapdh, updateTextAreaInput(session, "wejscie", value = "GAPDH"))
@@ -602,11 +619,11 @@ server <- function(input, output, session) {
                # więc nie wmawiamy użytkownikowi bazy ani organizmu z aktualnych pól.
                uwaga_zakres = if (!is.null(rid)) tlumacz("ui_blast_zakres_rid")
                  else tlumacz("ui_blast_zakres", blast_bazy()[[input$blast_baza]],
-                              if (nzchar(input$blast_organizm))
-                                tlumacz("ui_blast_organizm_opis", blast_organizmy()[[input$blast_organizm]]) else ""))
+                              if (nzchar(organizm()))
+                                tlumacz("ui_blast_organizm_opis", blast_organizmy()[[organizm()]]) else ""))
     if (is.null(rid)) {
       st <- tryCatch({
-        o <- blast_wyslij(f, r, input$blast_baza, input$blast_organizm, input$blast_email)
+        o <- blast_wyslij(f, r, input$blast_baza, organizm(), input$blast_email)
         modifyList(st, list(rid = o$rid))
       }, error = function(e) modifyList(st, list(blad = conditionMessage(e))))
     }
@@ -686,7 +703,7 @@ server <- function(input, output, session) {
                                 preferuj_3 = input$preferuj_3))
       ogon_f <- zbuduj_ogon(input$enz_f, input$klamra_f)
       ogon_r <- zbuduj_ogon(input$enz_r, input$klamra_r)
-      z <- transkrypt_z_wejscia(wej)
+      z <- transkrypt_z_wejscia(wej, taxid = organizm())
       tr <- z$tr; gen <- z$gen; rekordy_genu <- z$rekordy
       szablon <- tr$seq
       if (nchar(szablon) > 20000) stop(tlumacz("ui_blad_20k"))
@@ -935,7 +952,7 @@ server <- function(input, output, session) {
       if (is.null(f) && is.null(r)) stop(tlumacz("ui_blad_jeden_starter"))
       szablon <- NULL; akcesja2 <- NA_character_
       if (nzchar(trimws(input$szablon2))) {
-        z2 <- transkrypt_z_wejscia(normalizuj_wejscie(input$szablon2))
+        z2 <- transkrypt_z_wejscia(normalizuj_wejscie(input$szablon2), taxid = organizm())
         szablon <- z2$tr$seq
         akcesja2 <- z2$tr$nazwa
         if (nchar(szablon) > 20000) stop(tlumacz("ui_blad_20k"))
@@ -1038,7 +1055,7 @@ server <- function(input, output, session) {
         for (nazwa in lista) {
           incProgress(1 / length(lista), detail = nazwa)
           res <- tryCatch({
-            z <- transkrypt_z_wejscia(normalizuj_wejscie(nazwa), maks = 8)
+            z <- transkrypt_z_wejscia(normalizuj_wejscie(nazwa), maks = 8, taxid = organizm())
             tr <- z$tr
             if (isTRUE(input$panel_qpcr) && !length(tr$zlacza))
               stop(tlumacz("ui_panel_bez_granic"), call. = FALSE)
@@ -1063,7 +1080,10 @@ server <- function(input, output, session) {
         }
       })
       if (!length(geny)) stop(tlumacz("ui_panel_nic"))
-      r <- zbuduj_panel(geny, input$panel_rozrzut)
+      mux <- isTRUE(input$panel_multipleks)
+      roznica <- if (mux) input$panel_roznica else PANEL_MIN_ROZNICA_PZ
+      if (mux && (is.null(roznica) || is.na(roznica) || roznica < 0)) stop(tlumacz("ui_blad_param"))
+      r <- zbuduj_panel(geny, input$panel_rozrzut, multipleks = mux, min_roznica = roznica)
       r$pominiete <- rbind(r$pominiete, do.call(rbind, bledy))
       r$razem <- length(lista)
       r
@@ -1088,7 +1108,7 @@ server <- function(input, output, session) {
     w <- r$wybrane
     tagList(
       div(class = "mapa",
-        tags$b(tlumacz("ui_panel_naglowek")),
+        tags$b(tlumacz(if (isTRUE(r$multipleks)) "ui_panel_naglowek_mux" else "ui_panel_naglowek")),
         div(class = "uwaga ok", tlumacz("ui_panel_podsumowanie", nrow(w), r$razem, r$ta, r$rozrzut)),
         if (r$zmienione > 0) div(class = "opis", tlumacz("ui_panel_zmienione", r$zmienione)),
         div(class = "por-wrap", tabela_html(setNames(
@@ -1096,6 +1116,11 @@ server <- function(input, output, session) {
                      sprintf("%.1f / %.1f", w$tm_f, w$tm_r), w$ta, stringsAsFactors = FALSE),
           c(tlumacz("ui_panel_kol_gen"), tlumacz("ui_kol_transkrypt"), tlumacz("ui_produkt_kol"),
             "Forward", "Reverse", tlumacz("ui_kol_tm_fr"), "Ta")))),
+        # w multipleksie wszystko leci jedną ścieżką, więc żel od razu pokazuje, czy prążki
+        # da się rozdzielić; przy jednej parze na studzienkę nie miałby sensu
+        if (isTRUE(r$multipleks)) div(class = "zel zel-panelu",
+          HTML(zel_panelu_svg(w$produkt_pz, w$gen)),
+          div(class = "opis", tlumacz("ui_panel_zel"))),
         div(class = "przyciski", downloadButton("panel_csv", tlumacz("ui_panel_pobierz")))),
       div(class = "mapa",
         if (!nrow(r$kolizje)) div(class = "uwaga ok", tlumacz("ui_panel_brak_kolizji"))

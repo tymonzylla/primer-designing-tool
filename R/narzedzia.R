@@ -96,6 +96,32 @@ zel_svg <- function(bp, drabina = c(100, 200, 300, 500, 750, 1000, 1500, 2000, 3
           paste(prazki, collapse = ""), y(bp) - 1.5, min(y(bp) + 15, 192), as.integer(bp), uwaga)
 }
 
+# Żel całego panelu: drabina i JEDNA ścieżka ze wszystkimi produktami. W multipleksie
+# wszystko leci w jednej probówce, więc i na żelu jest to jedna ścieżka — dzięki temu od razu
+# widać, czy prążki dadzą się od siebie odróżnić.
+zel_panelu_svg <- function(bp, etykiety,
+                           drabina = c(100, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000)) {
+  gora <- log10(5000); dol <- log10(100)
+  y <- function(x) 18 + (gora - log10(pmin(pmax(x, 100), 5000))) / (gora - dol) * 164
+  k <- order(-bp); bp <- bp[k]; etykiety <- etykiety[k]
+  yy <- y(bp)
+  # Prążki zostają tam, gdzie wypadają; rozsuwamy tylko podpisy, żeby dały się przeczytać.
+  et <- yy
+  if (length(et) > 1) for (i in 2:length(et)) if (et[i] - et[i - 1] < 11) et[i] <- et[i - 1] + 11
+  et <- pmin(et, 192)
+  wzorzec <- sprintf(paste0("<rect x='44' y='%.1f' width='44' height='2.5' fill='#cfd9df'/>",
+                            "<text x='38' y='%.1f' font-size='9' text-anchor='end' fill='#9fb3c1'>%d</text>"),
+                     y(drabina) - 1, y(drabina) + 3, as.integer(drabina))
+  prazki <- sprintf("<rect x='112' y='%.1f' width='50' height='3.5' fill='#ffffff'/>", yy - 1.75)
+  podpisy <- sprintf("<text x='168' y='%.1f' font-size='9.5' fill='#dbe7ee'>%s — %d</text>",
+                     et + 3, etykiety, as.integer(bp))
+  sprintf(paste0("<svg viewBox='0 0 300 200' role='img' aria-label='%s'>",
+                 "<rect width='300' height='200' rx='6' fill='#12263a'/>%s",
+                 "<rect x='112' y='14' width='50' height='6' rx='2' fill='#0b2030'/>%s%s</svg>"),
+          tlumacz("ui_zel_panelu_opis"), paste(wzorzec, collapse = ""),
+          paste(prazki, collapse = ""), paste(podpisy, collapse = ""))
+}
+
 # --- Analiza własnych starterów -------------------------------------------------
 
 czysc_starter <- function(x, nazwa) {

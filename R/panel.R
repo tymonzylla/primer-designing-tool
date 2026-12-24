@@ -9,6 +9,15 @@
 if (!exists("tlumacz")) source("R/teksty.R")
 
 PANEL_MAKS_GENOW <- 10L
+# Najmniejsza różnica długości produktów w multipleksie: dolna granica w pz...
+PANEL_MIN_ROZNICA_PZ <- 40L
+# ...oraz udział długości dłuższego produktu. Żel rozdziela w skali logarytmicznej, więc sama
+# liczba pz nie wystarcza: 120 i 160 pz rozejdą się ładnie, a 2000 i 2040 pz nigdy.
+PANEL_MIN_ROZNICA_UDZIAL <- 0.15
+
+# Czy dwa prążki da się rozdzielić na żelu agarozowym
+rozroznialne <- function(a, b, min_pz = PANEL_MIN_ROZNICA_PZ, udzial = PANEL_MIN_ROZNICA_UDZIAL)
+  abs(a - b) >= pmax(min_pz, udzial * pmax(a, b))
 
 # Lista genów z pola tekstowego: po jednym w wierszu albo po przecinku
 parsuj_liste_genow <- function(x) {
@@ -91,7 +100,13 @@ krzyzowe_produkty <- function(wybrane, sekwencje) {
 # geny: lista rekordów list(gen =, transkrypt =, pary = data.frame(forward, reverse, tm_f, tm_r,
 #       produkt_pz, kara, [zlacza_miedzy])).
 # rozrzut: maksymalna dopuszczalna różnica Ta w całym panelu (°C).
-zbuduj_panel <- function(geny, rozrzut = 2) {
+# multipleks: wszystkie pary trafiają do JEDNEJ probówki. Wtedy to, co przy jednej parze na
+#   studzienkę jest tylko preferencją, staje się warunkiem: startery naprawdę się spotykają,
+#   a produkty muszą dać się rozróżnić na żelu. Gen, którego nie da się pogodzić z resztą,
+#   wypada z probówki — lepiej puścić go osobno niż zepsuć całą reakcję.
+# min_roznica: o tyle pz muszą różnić się długości produktów w multipleksie.
+zbuduj_panel <- function(geny, rozrzut = 2, multipleks = FALSE,
+                         min_roznica = PANEL_MIN_ROZNICA_PZ) {
   if (!length(geny)) stop(tlumacz("panel_blad_brak_genow"))
   if (!is.numeric(rozrzut) || is.na(rozrzut) || rozrzut < 0) stop(tlumacz("panel_blad_rozrzut"))
   tol <- rozrzut / 2
@@ -126,8 +141,9 @@ zbuduj_panel <- function(geny, rozrzut = 2) {
     data.frame(gen = character(0), powod = character(0), stringsAsFactors = FALSE)
 
   geny <- geny[ma_opcje]; mozliwe <- mozliwe[ma_opcje]
-  if (!length(geny)) return(list(ta = c0, rozrzut = 0, wybrane = NULL,
-                                 pominiete = pominiete, kolizje = NULL, zmienione = 0L))
+  if (!length(geny)) return(list(ta = c0, rozrzut = 0, wybrane = NULL, pominiete = pominiete,
+                                 kolizje = NULL, zmienione = 0L, krzyzowe = NULL,
+                                 multipleks = multipleks))
 
   sekw <- vapply(geny, function(g) if (is.null(g$seq)) "" else g$seq, "")
   names(sekw) <- vapply(geny, function(g) g$gen, "")
@@ -151,24 +167,39 @@ zbuduj_panel <- function(geny, rozrzut = 2) {
   # czysta i bez sklejeń -> czysta -> bez sklejeń -> najlepsza mimo wszystko (i tak to pokażemy).
   # Geny o najmniejszym wyborze idą pierwsze, żeby nie zostały na końcu bez wolnej opcji.
   licz <- pamiec_sklejen()
-  kolejnosc <- order(vapply(mozliwe, nrow, 0L))
-  uzyte <- character(0); wiersze <- vector("list", length(geny)); zmienione <- 0L
+  bazowa <- order(vapply(mozliwe, nrow, 0L))
+
+  przejscie <- function(kolejnosc) {
+  uzyte <- character(0); dlugosci <- integer(0)
+  wiersze <- vector("list", length(geny)); zmienione <- 0L; odrzucone <- list()
   for (k in kolejnosc) {
     kand <- mozliwe[[k]]
-    bez_sklejen <- function(ktore) {
-      for (m in ktore) {
-        if (!length(uzyte)) return(m)
-        if (!any(vapply(uzyte, function(u)
-              zle_sklejenie(licz(u, kand$forward[m])) || zle_sklejenie(licz(u, kand$reverse[m])), TRUE)))
-          return(m)
+    ok_sklejenia <- function(m) !length(uzyte) || !any(vapply(uzyte, function(u)
+      zle_sklejenie(licz(u, kand$forward[m])) || zle_sklejenie(licz(u, kand$reverse[m])), TRUE))
+    ok_dlugosc <- function(m) !length(dlugosci) ||
+      all(rozroznialne(dlugosci, kand$produkt_pz[m], min_roznica))
+    bez_sklejen <- function(ktore) { for (m in ktore) if (ok_sklejenia(m)) return(m); NA_integer_ }
+
+    if (multipleks) {
+      wybor <- NA_integer_
+      for (m in which(czyste[[k]])) if (ok_sklejenia(m) && ok_dlugosc(m)) { wybor <- m; break }
+      if (is.na(wybor)) {
+        # powód odrzucenia bierzemy z pierwszego warunku, którego nie spełnia żaden kandydat
+        powod <- if (!any(czyste[[k]])) tlumacz("panel_powod_krzyzowe")
+          else if (is.na(bez_sklejen(which(czyste[[k]])))) tlumacz("panel_powod_sklejenia")
+          else tlumacz("panel_powod_dlugosc", min_roznica)
+        odrzucone[[length(odrzucone) + 1L]] <-
+          data.frame(gen = geny[[k]]$gen, powod = powod, stringsAsFactors = FALSE)
+        next
       }
-      NA_integer_
+    } else {
+      wybor <- bez_sklejen(which(czyste[[k]]))
+      if (is.na(wybor)) wybor <- which(czyste[[k]])[1]
+      if (is.na(wybor)) wybor <- bez_sklejen(seq_len(nrow(kand)))
+      if (is.na(wybor)) wybor <- 1L
     }
-    wybor <- bez_sklejen(which(czyste[[k]]))
-    if (is.na(wybor)) wybor <- which(czyste[[k]])[1]
-    if (is.na(wybor)) wybor <- bez_sklejen(seq_len(nrow(kand)))
-    if (is.na(wybor)) wybor <- 1L
     if (wybor > 1L) zmienione <- zmienione + 1L
+    dlugosci <- c(dlugosci, kand$produkt_pz[wybor])
     x <- kand[wybor, , drop = FALSE]
     uzyte <- c(uzyte, x$forward, x$reverse)
     wiersze[[k]] <- data.frame(gen = geny[[k]]$gen, transkrypt = geny[[k]]$transkrypt,
@@ -178,9 +209,32 @@ zbuduj_panel <- function(geny, rozrzut = 2) {
                                zlacza_miedzy = if (is.null(x$zlacza_miedzy)) NA_integer_ else x$zlacza_miedzy,
                                stringsAsFactors = FALSE)
   }
+  list(wiersze = wiersze, odrzucone = odrzucone, zmienione = zmienione,
+       ile = sum(!vapply(wiersze, is.null, TRUE)))
+  }
+
+  # W multipleksie kolejność ma znaczenie: gen wzięty wcześniej zajmuje startery i długości,
+  # więc późniejszy może nie mieć już wolnej opcji. Próbujemy obrotów kolejności i bierzemy
+  # przejście, które mieści najwięcej genów. Wyniki sklejeń są zapamiętane, więc kolejne
+  # przejścia są prawie darmowe, a obroty (zamiast losowania) dają zawsze ten sam wynik.
+  # Przy jednej parze na studzienkę nic nie wypada, więc jedno przejście wystarczy.
+  naj <- przejscie(bazowa)
+  if (multipleks && length(geny) > 1 && naj$ile < length(geny)) {
+    for (i in seq_len(length(geny) - 1L)) {
+      inny <- przejscie(c(bazowa[-seq_len(i)], bazowa[seq_len(i)]))
+      if (inny$ile > naj$ile || (inny$ile == naj$ile && inny$zmienione < naj$zmienione)) naj <- inny
+      if (naj$ile == length(geny)) break
+    }
+  }
+  wiersze <- naj$wiersze; odrzucone <- naj$odrzucone; zmienione <- naj$zmienione
+  pominiete <- rbind(pominiete, do.call(rbind, odrzucone))
   wybrane <- do.call(rbind, wiersze)
+  if (is.null(wybrane)) return(list(ta = c0, rozrzut = 0, wybrane = NULL, pominiete = pominiete,
+                                    kolizje = NULL, zmienione = zmienione, krzyzowe = NULL,
+                                    multipleks = multipleks))
   list(ta = c0, rozrzut = round(max(wybrane$ta) - min(wybrane$ta), 1), wybrane = wybrane,
        pominiete = pominiete, kolizje = kolizje_panelu(wybrane, licz), zmienione = zmienione,
        # to, co zostało mimo omijania: gdy żadna para genu nie była czysta
-       krzyzowe = if (znamy_sekwencje) krzyzowe_produkty(wybrane, sekw) else NULL)
+       krzyzowe = if (znamy_sekwencje) krzyzowe_produkty(wybrane, sekw) else NULL,
+       multipleks = multipleks)
 }
