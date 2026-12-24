@@ -53,6 +53,23 @@ tm_nn <- function(primer, na = 50, mg = 1.5, dntp = 0.6, oligo = 50) {
   dH * 1000 / (dS + 1.987 * log(ct)) - 273.15
 }
 
+# Stabilność końca 3' startera: suma energii swobodnej par sąsiednich zasad w ostatnich `ile` zasadach.
+# Im bardziej ujemna, tym mocniej koniec 3' trzyma się matrycy — także w miejscach przypadkowych,
+# więc zbyt stabilny koniec sprzyja niespecyficznemu przyłączaniu. Primer3 pilnuje tego samego.
+# dG(37 °C) = dH - T*dS, dH w kcal/mol, dS w cal/(mol*K). Bez poprawek na końce i sole:
+# interesuje nas porównanie starterów między sobą, a nie bezwzględna wartość.
+dg_koniec3 <- function(primer, ile = 5) {
+  n <- nchar(primer)
+  if (n < 2) return(NA_real_)
+  ogon <- substr(primer, max(1, n - ile + 1), n)
+  z <- strsplit(ogon, "")[[1]]
+  m <- length(z)
+  if (m < 2) return(NA_real_)
+  i <- match(paste0(z[-m], z[-1]), NN$para)
+  if (anyNA(i)) return(NA_real_)
+  sum(NN$dH[i] - 310.15 * NN$dS[i] / 1000)
+}
+
 gc_procent <- function(p) 100 * sum(strsplit(p, "")[[1]] %in% c("G", "C")) / nchar(p)
 
 # Najdłuższy ciąg komplementarnych zasad między a i b (uproszczony test dimerów).

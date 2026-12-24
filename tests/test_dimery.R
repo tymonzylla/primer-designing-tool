@@ -88,3 +88,19 @@ for (i in 1:60) {
   sprawdz_spinke(x)
 }
 cat("Testy dimerów i spinek OK\n")
+
+# --- 6. stabilność końca 3' ------------------------------------------------------------------
+# Koniec bogaty w G/C trzyma się mocniej (bardziej ujemne dG) niż koniec z samych A/T.
+stopifnot(dg_koniec3("ACGTACGTACGTACGGGCCC") < dg_koniec3("ACGTACGTACGTACGTAAAA"))
+stopifnot(is.na(dg_koniec3("A")), !is.na(dg_koniec3("AC")))
+stopifnot(dg_koniec3("AAAAAAAAAA") < 0, dg_koniec3("GGGGGGGGGG") < dg_koniec3("AAAAAAAAAA"))
+# liczy tylko ostatnie `ile` zasad: doklejenie czegokolwiek z przodu nic nie zmienia
+stopifnot(abs(dg_koniec3("TTTTTTTTTTACGTA") - dg_koniec3("GGGGGGGGGGACGTA")) < 1e-9)
+# dłuższe okno daje wartość nie mniej ujemną niż krótsze (sumujemy ujemne składniki)
+stopifnot(dg_koniec3("ACGTACGTACGTACGT", 8) <= dg_koniec3("ACGTACGTACGTACGT", 5))
+# wartość dla pary sąsiednich zasad zgadza się z ręcznym rachunkiem z tabeli NN
+i <- match("GC", NN$para)
+stopifnot(abs(dg_koniec3("GC") - (NN$dH[i] - 310.15 * NN$dS[i] / 1000)) < 1e-9)
+a <- analiza_startera("CCATGGGGAAGGTGAAGGTC")
+stopifnot(!is.null(a$dg3), a$dg3 < 0)
+cat("Testy stabilności końca 3' OK\n")

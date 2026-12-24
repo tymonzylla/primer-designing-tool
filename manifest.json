@@ -925,25 +925,25 @@
       "checksum": "fe41cf2456f575105aa3e29df1af1d5a"
     },
     "R/narzedzia.R": {
-      "checksum": "21025fe658b8514834a7b36f7a3b256c"
+      "checksum": "072a85a9f3f0aa49a645adb770947409"
     },
     "R/pcr.R": {
       "checksum": "9ae35dd39a54e4205ff6ca0c637b3a39"
     },
     "R/primer_design.R": {
-      "checksum": "94f3b76787355f6efa46edccbd7ca61b"
+      "checksum": "e65bd110631b0bdef99fbf86ef44b667"
     },
     "R/specificity.R": {
       "checksum": "54affd9ecfba851b01dc58b9bc261100"
     },
     "R/teksty.R": {
-      "checksum": "f062a269781e8511d5c2688e4ce7cdd8"
+      "checksum": "2e572d85ecd99c74ef1bb1d8fb054126"
     },
     "README.md": {
-      "checksum": "b1ae8aae189e9e92705e12f9b42be475"
+      "checksum": "10ecb4d2606a714b31399cf7c8a5cd1c"
     },
     "app.R": {
-      "checksum": "21a7da2e66710aba4de98f51f71a859f"
+      "checksum": "c45cbc6bbc3ab6cf647be6a78e3ff406"
     },
     "data/przyklad.fasta": {
       "checksum": "56d8cd10752074111c7cb1f1f6c2fb96"
@@ -964,7 +964,7 @@
       "checksum": "10d414c66b635a07de77b2b13b016272"
     },
     "tests/test_dimery.R": {
-      "checksum": "2054cfe76ed77a003689129b4d01bcae"
+      "checksum": "51ccf3b46e64161b7fb76b8125d39b1a"
     },
     "tests/test_ncbi_na_zywo.R": {
       "checksum": "912753a79ddcf733400bd713dd8984ce"

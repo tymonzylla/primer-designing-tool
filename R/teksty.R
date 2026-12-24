@@ -918,5 +918,8 @@ TEKSTY <- list(
   ui_blast_bez_celu = list(
     pl = "Nie podałeś matrycy jako numeru accession, więc nie wiem, który produkt jest zamierzony — lista zawiera wszystkie, także ten właściwy.",
     en = "You did not give the template as an accession number, so the intended product is not known — the list includes all of them, the right one too."),
+  ui_dg3 = list(
+    pl = "stabilność końca 3′ %.1f kcal/mol",
+    en = "3′ end stability %.1f kcal/mol"),
   jedn_min_s = list(pl = "%d min %d s", en = "%d min %d s")
 )

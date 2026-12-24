@@ -900,7 +900,8 @@ server <- function(input, output, session) {
               chip(a$tm >= 55 && a$tm <= 65, sprintf("Tm %.1f °C", a$tm)),
               chip(a$klamra, if (a$klamra) tlumacz("ui_gc_koniec") else tlumacz("ui_brak_gc_koniec")),
               chip(!a$spinka, if (a$spinka) tlumacz("ui_mozliwa_spinka") else tlumacz("ui_brak_spinek")),
-              chip(!zle_dimer, if (zle_dimer) tlumacz("ui_mozliwy_self") else tlumacz("ui_brak_self"))),
+              chip(!zle_dimer, if (zle_dimer) tlumacz("ui_mozliwy_self") else tlumacz("ui_brak_self")),
+              chip(is.na(a$dg3) || a$dg3 > -8, tlumacz("ui_dg3", a$dg3))),
           rysunki_startera(a$seq),
           traf)
       }),

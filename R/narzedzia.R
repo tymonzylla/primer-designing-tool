@@ -108,7 +108,7 @@ czysc_starter <- function(x, nazwa) {
 }
 
 analiza_startera <- function(s, p = domyslne()) {
-  list(seq = s, dl = nchar(s), gc = gc_procent(s),
+  list(seq = s, dl = nchar(s), gc = gc_procent(s), dg3 = dg_koniec3(s),
        tm = tm_nn(s, na = p$na, mg = p$mg, dntp = p$dntp, oligo = p$oligo),
        spinka = ma_hairpin(s),
        dimer = max_komplementarnosc(s, s), dimer3 = max_komplementarnosc(s, s, TRUE),
