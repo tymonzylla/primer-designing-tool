@@ -555,9 +555,12 @@ server <- function(input, output, session) {
                forward = f, reverse = r, skad = skad,
                dl_f = nchar(f), dl_r = nchar(r), produkt = produkt,
                akcesja = akcesja, baza = input$blast_baza, wynik = NULL, blad = NULL,
-               uwaga_zakres = tlumacz("ui_blast_zakres", blast_bazy()[[input$blast_baza]],
-                                      if (nzchar(input$blast_organizm))
-                                        tlumacz("ui_blast_organizm_opis", blast_organizmy()[[input$blast_organizm]]) else ""))
+               # Przy odbiorze po numerze RID nie wiemy, z jakimi ustawieniami zapytanie poszło,
+               # więc nie wmawiamy użytkownikowi bazy ani organizmu z aktualnych pól.
+               uwaga_zakres = if (!is.null(rid)) tlumacz("ui_blast_zakres_rid")
+                 else tlumacz("ui_blast_zakres", blast_bazy()[[input$blast_baza]],
+                              if (nzchar(input$blast_organizm))
+                                tlumacz("ui_blast_organizm_opis", blast_organizmy()[[input$blast_organizm]]) else ""))
     if (is.null(rid)) {
       st <- tryCatch({
         o <- blast_wyslij(f, r, input$blast_baza, input$blast_organizm, input$blast_email)
