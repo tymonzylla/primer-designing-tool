@@ -51,5 +51,8 @@ jobs:
       - name: Testy panelu wielu genów
         run: Rscript tests/test_panel.R
 
+      - name: Testy odporności na dziwne dane
+        run: Rscript tests/test_odpornosc.R
+
       - name: Testy słownika (polski i angielski)
         run: Rscript tests/test_teksty.R

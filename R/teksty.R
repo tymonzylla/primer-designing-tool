@@ -95,6 +95,12 @@ TEKSTY <- list(
     en = "No primer lies in a stretch shared by all isoforms."),
 
   # --- komunikaty narzędzi (R/narzedzia.R) ----------------------------------------
+  blad_zakres_odwrocony = list(
+    pl = "Zakres jest odwrócony: %s jest większe niż %s.",
+    en = "The range is the wrong way round: %s is larger than %s."),
+  blad_nieznany_enzym = list(
+    pl = "Nie znam enzymu %s.",
+    en = "I do not know the enzyme %s."),
   blad_ogon_znaki = list(
     pl = "Dodatkowe zasady ogona mogą zawierać tylko A, C, G, T.",
     en = "Extra tail bases may contain only A, C, G, T."),

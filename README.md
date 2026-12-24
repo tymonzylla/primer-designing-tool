@@ -46,6 +46,7 @@ Projektowanie starterów PCR w R (base R + Shiny do aplikacji).
     Rscript tests/test_diagnostyka.R     # wyjaśnianie, dlaczego nie znaleziono par
     Rscript tests/test_dimery.R          # rysunki dimerów i spinek
     Rscript tests/test_panel.R           # panel wielu genów, bez internetu (makieta NCBI)
+    Rscript tests/test_odpornosc.R       # dziwne dane wejściowe: żadne nie może wywalić aplikacji
     Rscript tests/test_teksty.R          # kompletność i spójność słownika
     Rscript tests/test_ncbi_na_zywo.R    # sprawdza prawdziwy NCBI, wymaga internetu
 

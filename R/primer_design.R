@@ -223,6 +223,14 @@ zaprojektuj_startery <- function(wejscie, ...) {
   if (length(zle)) stop(tlumacz("blad_nieznany_parametr", paste(zle, collapse = ", ")))
   szablon <- wczytaj_sekwencje(wejscie)
 
+  # Odwrócone zakresy trzeba złapać wprost. Bez tego dl_min = 30 i dl_max = 15 nie dawały
+  # błędu, tylko po cichu inny wynik: w R zapis 30:15 liczy w dół, więc silnik projektował
+  # startery dowolnej długości od 15 do 30 i ignorował to, o co prosił użytkownik.
+  for (z in list(c("dl_min", "dl_max"), c("tm_min", "tm_max"), c("gc_min", "gc_max")))
+    if (p[[z[1]]] > p[[z[2]]]) stop(tlumacz("blad_zakres_odwrocony", z[1], z[2]))
+  if (length(p$produkt) == 2 && p$produkt[1] > p$produkt[2])
+    stop(tlumacz("blad_zakres_odwrocony", "produkt min", "produkt max"))
+
   if (!p$exon_tryb %in% c("brak", "miedzy", "na_zlaczu")) stop(tlumacz("blad_tryb_eksonow", p$exon_tryb))
   if (!p$izo_tryb %in% c("brak", "wszystkie")) stop(tlumacz("blad_tryb_izoform", p$izo_tryb))
   Z <- sort(unique(as.integer(p$zlacza)))

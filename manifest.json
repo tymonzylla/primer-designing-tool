@@ -925,7 +925,7 @@
       "checksum": "e0f942283f5b9f43471282ad70ca2905"
     },
     "R/narzedzia.R": {
-      "checksum": "1f46a9487b3af39151b86eaf568bc2b5"
+      "checksum": "4adc3dec111ca8c2b722110e07c00a7d"
     },
     "R/panel.R": {
       "checksum": "a92ecc86bc8c8cd393a41563dbc2b43b"
@@ -934,16 +934,16 @@
       "checksum": "9ae35dd39a54e4205ff6ca0c637b3a39"
     },
     "R/primer_design.R": {
-      "checksum": "e65bd110631b0bdef99fbf86ef44b667"
+      "checksum": "e3f2e437e65831996fb272038212dc1b"
     },
     "R/specificity.R": {
       "checksum": "54affd9ecfba851b01dc58b9bc261100"
     },
     "R/teksty.R": {
-      "checksum": "d397620824e7857e9f5cc5626ffd0d2d"
+      "checksum": "bcf2935a9fee38d444697d5e9633a1ef"
     },
     "README.md": {
-      "checksum": "0498e6ea076ce11e929c8dcadf304fa4"
+      "checksum": "37f8cf86fadc61e715d504d1cb88270a"
     },
     "app.R": {
       "checksum": "9bab04d8477f7956dc9314cb6c9b653f"
@@ -974,6 +974,9 @@
     },
     "tests/test_ncbi_na_zywo.R": {
       "checksum": "912753a79ddcf733400bd713dd8984ce"
+    },
+    "tests/test_odpornosc.R": {
+      "checksum": "58821d84847d9967ca223d8930d64450"
     },
     "tests/test_panel.R": {
       "checksum": "f5191b77548fb0e906a13aa5b2dcd52c"

@@ -19,6 +19,11 @@ pozycje_miejsca <- function(seq, motyw) {
 zbuduj_ogon <- function(enzym = "", klamra = "") {
   k <- toupper(gsub("[^A-Za-z]", "", klamra))
   if (grepl("[^ACGT]", k)) stop(tlumacz("blad_ogon_znaki"))
+  # Nieznana nazwa enzymu nie może przejść po cichu: użytkownik dostałby startery bez miejsca
+  # cięcia i nie miałby jak tego zauważyć. Z listy wyboru taka nazwa nie przyjdzie, ale
+  # funkcja musi być uczciwa także wtedy, gdy ktoś wywoła ją wprost.
+  if (length(enzym) == 1 && nzchar(enzym) && !enzym %in% names(ENZYMY))
+    stop(tlumacz("blad_nieznany_enzym", enzym))
   miejsce <- if (length(enzym) == 1 && enzym %in% names(ENZYMY)) ENZYMY[[enzym]] else ""
   paste0(k, miejsce)
 }
