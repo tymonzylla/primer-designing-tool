@@ -92,6 +92,8 @@ summary{display:list-item;cursor:pointer;margin:8px 0 14px;font-weight:600}
 .chip.ok{border-color:var(--f)}.chip.zle{border-color:var(--r);color:var(--r)}
 .tab{border-collapse:collapse;font-size:13px;margin:8px 0}
 .tab th,.tab td{border-bottom:1px solid var(--linia);padding:4px 12px 4px 0;text-align:left}
+/* długi komunikat bez spacji (np. adres) nie może rozpychać tabeli poza kartę */
+.tab td{overflow-wrap:anywhere}
 .sprawdz-karta{margin-bottom:14px}
 .por-wrap{overflow-x:auto;margin-top:14px}
 .por{border-collapse:collapse;width:100%;font-size:13px;background:var(--biel);border:1px solid var(--linia);border-radius:8px}
@@ -1040,7 +1042,7 @@ server <- function(input, output, session) {
               message = function(m) { uwaga <<- trimws(conditionMessage(m)); invokeRestart("muffleMessage") })
             if (!nrow(w)) stop(uwaga, call. = FALSE)
             list(gen = if (!is.null(z$gen)) z$gen$nazwa else nazwa,
-                 transkrypt = if (is.na(tr$nazwa)) nazwa else tr$nazwa, pary = w)
+                 transkrypt = if (is.na(tr$nazwa)) nazwa else tr$nazwa, pary = w, seq = tr$seq)
           }, error = function(e) {
             tekst <- conditionMessage(e)
             if (grepl("cannot open", tekst)) tekst <- tlumacz("ui_blad_ncbi")
@@ -1071,8 +1073,8 @@ server <- function(input, output, session) {
     if (!is.null(r$blad)) return(div(class = "panel zle", r$blad))
     pominiete <- if (nrow(r$pominiete)) div(class = "mapa",
       tags$b(tlumacz("ui_panel_pominiete")),
-      tabela_html(setNames(r$pominiete,
-                           c(tlumacz("ui_panel_kol_gen"), tlumacz("ui_panel_powod")))))
+      div(class = "por-wrap", tabela_html(setNames(r$pominiete,
+                           c(tlumacz("ui_panel_kol_gen"), tlumacz("ui_panel_powod"))))))
     if (is.null(r$wybrane))
       return(tagList(div(class = "panel zle", tlumacz("ui_panel_nic")), pominiete))
     w <- r$wybrane
@@ -1097,6 +1099,14 @@ server <- function(input, output, session) {
             r$kolizje$ciag, r$kolizje$koniec3, stringsAsFactors = FALSE),
             c(tlumacz("ui_kol_startery"), tlumacz("ui_panel_kol_ciag"),
               tlumacz("ui_panel_kol_koniec3"))))),
+        if (!is.null(r$krzyzowe)) (if (!nrow(r$krzyzowe))
+            div(class = "uwaga ok", tlumacz("ui_panel_brak_krzyzowych"))
+          else tagList(
+            div(class = "uwaga zle", tlumacz("ui_panel_sa_krzyzowe", nrow(r$krzyzowe))),
+            div(class = "por-wrap", tabela_html(setNames(
+              head(r$krzyzowe, 10)[, c("gen", "cel", "startery", "produkt_pz")],
+              c(tlumacz("ui_panel_kol_startery_genu"), tlumacz("ui_panel_kol_cel"),
+                tlumacz("ui_kol_startery"), tlumacz("ui_produkt_kol"))))))),
         div(class = "opis", tlumacz("ui_panel_uwaga"))),
       pominiete)
   })

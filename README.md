@@ -9,7 +9,11 @@ Projektowanie starterów PCR w R (base R + Shiny do aplikacji).
 ## Aplikacja (v1.0)
     Rscript -e 'shiny::runApp(".", launch.browser=TRUE)'
 
-- **panel wielu genów (v1.0)**: wpisujesz listę genów, dostajesz po jednej parze na gen dobranej tak, żeby cały zestaw poszedł w jednym programie — jedna wspólna temperatura przyłączania dla całej płytki i kontrola, czy startery różnych genów nie sklejają się ze sobą. Gdy najlepsza para jednego genu skleja się z resztą panelu, aplikacja sama bierze następną. Geny, których nie da się pogodzić z resztą, lądują na osobnej liście z powodem. Na końcu jeden plik CSV do zamówienia,
+- **panel wielu genów (v1.0)**: wpisujesz listę genów, dostajesz po jednej parze na gen dobranej tak, żeby cały zestaw poszedł w jednym programie. Trzy rzeczy, których nie robi żadne darmowe narzędzie online, bo wszystkie patrzą na jedną parę naraz:
+  - jedna wspólna temperatura przyłączania dla całej płytki (geny nie do pogodzenia z resztą lądują na osobnej liście z powodem),
+  - kontrola, czy startery różnych genów nie sklejają się ze sobą — a gdy najlepsza para jednego genu skleja się z resztą panelu, aplikacja sama bierze następną,
+  - kontrola, czy para jednego genu nie przyłącza się do transkryptu innego genu z listy. W jednej probówce z cDNA leżą wszystkie te transkrypty naraz. Na prawdziwym przykładzie: w panelu GAPDH + ACTB + ACTG1 para ACTB daje 240 pz także na transkrypcie ACTG1, bo to paralogi.
+  Na końcu jeden plik CSV do zamówienia,
 - projektowanie par starterów z sekwencji, pliku FASTA, numeru accession albo samej nazwy genu (np. `GAPDH`), którą aplikacja zamienia na transkrypt RefSeq,
 - mapka par na matrycy i widok sekwencji z zaznaczonymi starterami,
 - ogony 5′ z miejscami enzymów restrykcyjnych (klonowanie), kontrola cięć w produkcie,
@@ -64,5 +68,6 @@ i żeby wstawki `%s` / `%d` zgadzały się w obu wersjach.
 - BLAST: trafienie liczy się jako miejsce startu, gdy dopasowanie obejmuje koniec 3′ startera i ma najwyżej 3 niedopasowania. Produkt musi też pomieścić oba startery w całości. Tabela BLAST nie podaje, gdzie leżą niedopasowania, więc ich rozmieszczenia przy końcu 3′ nie sprawdzamy — Primer-BLAST robi to dokładniej.
 - Publiczna kolejka BLAST w NCBI bywa wolna; pojedyncze zapytanie potrafi czekać kilkadziesiąt minut.
 - Kalkulator PCR podaje wyliczenia z podanych stężeń, a nie protokół producenta. Czasy, temperatury i stężenia trzeba sprawdzić w instrukcji swojej polimerazy.
-- Panel wielu genów pilnuje wspólnej Ta i sklejeń między starterami różnych genów. Nie sprawdza, czy startery z dwóch różnych genów nie dają razem jakiegoś produktu — to trzeba sprawdzić BLAST-em dla każdej pary osobno. Nie jest to też projektowanie multipleksu: panel zakłada, że każda para idzie do osobnej studzienki.
+- Panel wielu genów sprawdza tylko swoje wnętrze: wspólną Ta, sklejenia między starterami i przyłączanie do transkryptów pozostałych genów z listy. Reszty transkryptomu to nie obejmuje — na to jest BLAST dla każdej pary osobno. Nie jest to też projektowanie multipleksu: panel zakłada, że każda para idzie do osobnej studzienki.
+- Przyłączanie do cudzego transkryptu panel zgłasza, ale nie unika go przy wyborze pary (w odróżnieniu od sklejeń). Gdy coś wyjdzie, warto zmienić zakres długości produktu albo zaprojektować ten gen osobno.
 - Wyniki przed zamówieniem starterów warto zweryfikować w Primer-BLAST.

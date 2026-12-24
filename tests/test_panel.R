@@ -73,6 +73,33 @@ stopifnot(nrow(kolizje_panelu(sam)) == 0)
 dwa <- data.frame(gen = c("A", "B"), forward = c(fA, revcomp(fA)), reverse = c(st[3], st[7]),
                   stringsAsFactors = FALSE)
 stopifnot(nrow(kolizje_panelu(dwa)) == 1)
+# --- 4b. przyłączanie do transkryptu innego genu z panelu ----------------------------
+# Gen B zawiera ten sam odcinek co gen A (jak paralog), więc para genu A daje na nim produkt.
+sX <- los(600, 31)
+wspolny <- substr(sX, 101, 320)
+wyb <- data.frame(gen = c("A", "B"),
+                  forward = substr(sX, 101, 120), reverse = revcomp(substr(sX, 301, 320)),
+                  stringsAsFactors = FALSE)
+wyb$forward[2] <- st[5]; wyb$reverse[2] <- st[7]
+sek <- c(A = sX, B = paste0(los(40, 32), wspolny, los(40, 33)))
+kr <- krzyzowe_produkty(wyb, sek)
+stopifnot(nrow(kr) >= 1, kr$gen[1] == "A", kr$cel[1] == "B", 220 %in% kr$produkt_pz,
+          !any(kr$gen == "A" & kr$cel == "A"))         # własny transkrypt się nie liczy
+# geny bez wspólnego odcinka: nic do zgłoszenia
+czyste <- c(A = los(600, 41), B = los(600, 42))
+stopifnot(nrow(krzyzowe_produkty(wyb, czyste)) == 0,
+          nrow(krzyzowe_produkty(wyb[1, ], sek[1])) == 0)   # jeden gen to nie panel
+# zbuduj_panel liczy to samo, gdy rekordy genów niosą sekwencje
+gA <- list(gen = "A", transkrypt = "tA", seq = sek[["A"]],
+           pary = data.frame(forward = wyb$forward[1], reverse = wyb$reverse[1], tm_f = 60, tm_r = 60,
+                             produkt_pz = 220L, kara = 1, stringsAsFactors = FALSE))
+gB <- list(gen = "B", transkrypt = "tB", seq = sek[["B"]],
+           pary = data.frame(forward = st[5], reverse = st[7], tm_f = 60, tm_r = 60,
+                             produkt_pz = 200L, kara = 1, stringsAsFactors = FALSE))
+pk <- zbuduj_panel(list(gA, gB), rozrzut = 2)
+stopifnot(!is.null(pk$krzyzowe), nrow(pk$krzyzowe) >= 1, pk$krzyzowe$cel[1] == "B")
+# bez sekwencji w rekordach sprawdzenia nie da się zrobić i wynik jest pusty, a nie błędny
+stopifnot(is.null(zbuduj_panel(list(g1, g2), rozrzut = 2)$krzyzowe))
 cat("Silnik panelu OK\n")
 
 # --- 5. makieta NCBI: trzy geny z eksonami -------------------------------------------
@@ -157,10 +184,14 @@ testServer(server, {
     stopifnot(poz_f > 0, poz_r > 0,
               any(Z >= poz_f + nchar(x$forward) - 1L & Z <= poz_r - 1L))
   }
+  # trzy niezależne losowe geny nie mają wspólnych odcinków, więc sprawdzenie krzyżowe jest puste,
+  # ale musi się wykonać (nie NULL) — sekwencje transkryptów trafiły do silnika
+  stopifnot(!is.null(r$krzyzowe), nrow(r$krzyzowe) == 0)
   h <- html(output$panel_wynik)
   stopifnot(grepl("Panel na jeden program", h), grepl("3 z 3 genów", h),
             grepl("GENA", h), grepl("NM_900002.1", h), grepl("Wspólna Ta", h),
-            grepl("Żaden starter nie skleja się", h))
+            grepl("Żaden starter nie skleja się", h),
+            grepl("Żadna para nie daje produktu na transkrypcie", h))
 
   # gen, którego NCBI nie zna, trafia na listę pominiętych, a panel i tak powstaje
   ustaw(session, panel_start = 2, panel_geny = "GENA\nNIEMATAKIEGO\nGENC")

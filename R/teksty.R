@@ -1071,6 +1071,18 @@ TEKSTY <- list(
     pl = "Rekord nie ma adnotacji eksonów, więc nie da się ominąć DNA genomowego.",
     en = "The record has no exon annotation, so genomic DNA cannot be skipped."),
   ui_panel_uwaga = list(
-    pl = "Panel pilnuje wspólnej temperatury i sklejeń między genami. Nie sprawdza, czy startery z różnych genów nie dają wspólnego produktu — to zrobi BLAST dla każdej pary osobno.",
-    en = "The panel watches the shared temperature and the sticking between genes. It does not check whether primers from different genes give a product together — BLAST does that, one pair at a time.")
+    pl = "Sprawdzane jest tylko wnętrze panelu: wspólna temperatura, sklejenia między starterami i przyłączanie do transkryptów pozostałych genów z listy. Reszty transkryptomu to nie obejmuje — na to jest BLAST dla każdej pary osobno.",
+    en = "Only the inside of the panel is checked: the shared temperature, the sticking between primers, and the binding to the other listed genes' transcripts. The rest of the transcriptome is not covered — BLAST does that, one pair at a time."),
+  ui_panel_brak_krzyzowych = list(
+    pl = "Żadna para nie daje produktu na transkrypcie innego genu z panelu.",
+    en = "No pair gives a product on another panel gene's transcript."),
+  ui_panel_sa_krzyzowe = list(
+    pl = "Pary przyłączające się do transkryptu innego genu z panelu: %d. W jednej probówce z cDNA leżą wszystkie te transkrypty naraz.",
+    en = "Pairs that bind another panel gene's transcript: %d. In one tube of cDNA all those transcripts lie side by side."),
+  ui_panel_kol_startery_genu = list(
+    pl = "Startery genu",
+    en = "Primers of gene"),
+  ui_panel_kol_cel = list(
+    pl = "Dają produkt na",
+    en = "Give a product on")
 )

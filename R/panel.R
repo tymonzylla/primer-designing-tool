@@ -60,6 +60,30 @@ kolizje_panelu <- function(wybrane, licz = pamiec_sklejen()) {
   d[order(-d$koniec3, -d$ciag), , drop = FALSE]
 }
 
+# Czy para jednego genu daje produkt na transkrypcie innego genu z panelu.
+# To nie jest teoria: w jednej probówce z cDNA leżą wszystkie te transkrypty naraz, a starter
+# nie wie, do którego genu "należy". Sprawdzamy od razu, bo te sekwencje i tak już pobraliśmy.
+# sekwencje: nazwany wektor gen -> sekwencja transkryptu.
+krzyzowe_produkty <- function(wybrane, sekwencje) {
+  pusta <- data.frame(gen = character(0), cel = character(0), startery = character(0),
+                      produkt_pz = integer(0), stringsAsFactors = FALSE)
+  if (is.null(wybrane) || nrow(wybrane) < 2 || length(sekwencje) < 2) return(pusta)
+  w <- list()
+  for (i in seq_len(nrow(wybrane))) {
+    inne <- sekwencje[names(sekwencje) != wybrane$gen[i]]
+    if (!length(inne)) next
+    # pusty "zamierzony": na cudzym transkrypcie każdy produkt jest niechciany
+    u <- produkty_uboczne(wybrane$forward[i], wybrane$reverse[i], "", inne)
+    if (is.null(u) || !nrow(u)) next
+    w[[length(w) + 1L]] <- data.frame(gen = wybrane$gen[i], cel = u$sekwencja,
+                                      startery = u$startery, produkt_pz = u$produkt_pz,
+                                      stringsAsFactors = FALSE)
+  }
+  if (!length(w)) return(pusta)
+  d <- unique(do.call(rbind, w))
+  d[order(d$produkt_pz), , drop = FALSE]
+}
+
 # Wybiera po jednej parze na gen: najpierw wspólną Ta, potem pary, które się ze sobą nie sklejają.
 #
 # geny: lista rekordów list(gen =, transkrypt =, pary = data.frame(forward, reverse, tm_f, tm_r,
@@ -130,6 +154,10 @@ zbuduj_panel <- function(geny, rozrzut = 2) {
                                stringsAsFactors = FALSE)
   }
   wybrane <- do.call(rbind, wiersze)
+  # Transkrypty mamy już pobrane, więc od razu sprawdzamy przyłączanie do cudzych genów.
+  sekw <- vapply(geny, function(g) if (is.null(g$seq)) "" else g$seq, "")
+  names(sekw) <- vapply(geny, function(g) g$gen, "")
   list(ta = c0, rozrzut = round(max(wybrane$ta) - min(wybrane$ta), 1), wybrane = wybrane,
-       pominiete = pominiete, kolizje = kolizje_panelu(wybrane, licz), zmienione = zmienione)
+       pominiete = pominiete, kolizje = kolizje_panelu(wybrane, licz), zmienione = zmienione,
+       krzyzowe = if (all(nzchar(sekw))) krzyzowe_produkty(wybrane, sekw) else NULL)
 }
