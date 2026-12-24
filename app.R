@@ -102,7 +102,12 @@ a.kopiuj:hover{border-color:var(--tusz);background:#f3f7f9}
 .werdykt.werd-odrzuc{background:#fbe8f1;color:var(--r)}
 .karta.werd-odrzuc{border-color:var(--r)}.karta.werd-uwaga{border-color:var(--ogon)}
 ul.powody{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--szary);line-height:1.5}
-ul.powody li{margin:2px 0}\n.nieaktualne{border-color:var(--ogon);color:var(--ogon);font-weight:600;padding:12px 18px}
+ul.powody li{margin:2px 0}
+#rozlaczono{position:fixed;inset:0;background:rgba(18,38,58,.72);display:flex;align-items:center;justify-content:center;z-index:9999}
+.rozlaczono-karta{background:var(--biel);border-radius:8px;padding:28px 32px;max-width:420px;text-align:center}
+.rozlaczono-karta b{font-size:18px;display:block;margin-bottom:10px}
+.rozlaczono-karta p{color:var(--szary);line-height:1.5;margin:0 0 18px}
+.rozlaczono-karta button{background:var(--tusz);color:#fff;border:0;padding:10px 22px;border-radius:4px;font-weight:600;cursor:pointer}\n.nieaktualne{border-color:var(--ogon);color:var(--ogon);font-weight:600;padding:12px 18px}
 .tab{border-collapse:collapse;font-size:13px;margin:8px 0}
 .tab th,.tab td{border-bottom:1px solid var(--linia);padding:4px 12px 4px 0;text-align:left}
 /* Długi komunikat bez spacji (np. adres) nie może rozpychać tabeli poza kartę.
@@ -144,6 +149,22 @@ document.addEventListener('keydown', function(e){
   var b=document.getElementById(guzik);
   if(b){e.preventDefault(); b.click();}
 });
+/* Po przerwie w pracy Posit Connect zamyka sesje i Shiny zaslania strone szarym ekranem
+   z napisem po angielsku. Pokazujemy swoj komunikat z przyciskiem, ktory przeladowuje
+   strone - a poniewaz adres niesie ustawienia, po przeladowaniu wracaja one na miejsce. */
+$(document).on('shiny:disconnected', function(){
+  if(document.getElementById('rozlaczono')) return;
+  var d=document.createElement('div');
+  d.id='rozlaczono';
+  d.innerHTML='<div class=rozlaczono-karta><b></b><p></p><button type=button>'+
+              '</button></div>';
+  d.querySelector('b').textContent=window.PDT_TEKSTY.rozl_tytul;
+  d.querySelector('p').textContent=window.PDT_TEKSTY.rozl_opis;
+  var g=d.querySelector('button');
+  g.textContent=window.PDT_TEKSTY.rozl_guzik;
+  g.onclick=function(){location.reload()};
+  document.body.appendChild(d);
+});
 function kopiuj(b){navigator.clipboard.writeText(b.dataset.seq).then(function(){
   var t=b.dataset.etykieta||b.textContent;b.dataset.etykieta=t;b.textContent='Skopiowano';
   setTimeout(function(){b.textContent=t},1500)})}
@@ -165,6 +186,14 @@ function wybierz(i){
 }
 "
 
+# Minimalny zapis JSON: tylko płaski obiekt napisów, więc nie potrzeba biblioteki.
+teksty_dla_skryptu <- function() {
+  k <- c(rozl_tytul = "ui_rozl_tytul", rozl_opis = "ui_rozl_opis", rozl_guzik = "ui_rozl_guzik")
+  ucieczka <- function(x) gsub("\n", "\\n", gsub('"', '\\"', gsub("\\\\", "\\\\\\\\", x)))
+  paste0("{", paste(sprintf('"%s":"%s"', names(k), vapply(k, function(x) ucieczka(tlumacz(x)), "")),
+                    collapse = ","), "}")
+}
+
 liczba <- function(id, etykieta, wartosc) numericInput(id, etykieta, wartosc)
 
 wybor_enzymu <- function(id, etykieta)
@@ -177,7 +206,11 @@ ui <- function(request) {
   jezyk_ustaw(parseQueryString(request$QUERY_STRING)$lang)
   fluidPage(
   # Shiny sam dodaje <meta name="viewport">, więc tu go nie powtarzamy
-  tags$head(tags$title(tlumacz("ui_tytul")), tags$style(HTML(styl)), tags$script(HTML(skrypt))),
+  # Teksty, których potrzebuje skrypt na stronie. Przekazujemy je z R, bo skrypt powstaje
+  # raz i nie zna języka wybranego w adresie.
+  tags$head(tags$title(tlumacz("ui_tytul")), tags$style(HTML(styl)),
+            tags$script(HTML(sprintf("window.PDT_TEKSTY=%s;", teksty_dla_skryptu()))),
+            tags$script(HTML(skrypt))),
   div(class = "uklad",
     div(class = "panel",
       div(class = "jezyki", lapply(names(JEZYKI), function(j)
@@ -664,6 +697,28 @@ server <- function(input, output, session) {
   # ktory sklada teksty. W Shiny kod jednej sesji wykonuje sie w calosci przed kolejna, wiec to wystarcza.
   jez_sesji <- jezyk_ustaw(parseQueryString(isolate(session$clientData$url_search))$lang)
   J <- function() jezyk_ustaw(jez_sesji)
+
+  # Adres strony niesie ustawienia z formularza. Daje to dwie rzeczy naraz: po zamknięciu
+  # sesji przez serwer wystarczy przeładować stronę, żeby wrócić do swoich pól, a gotowy
+  # zestaw można komuś wysłać linkiem.
+  # Przyciski wykluczamy, bo zapisany numer kliknięcia uruchamiałby obliczenia po wejściu
+  # z linku. Adresu e-mail do BLAST nie zapisujemy nigdy: link bywa wysyłany dalej.
+  POLA_POZA_ADRESEM <- c("start", "sprawdz", "panel_start", "wybor", "blast_rid_ok", "blast_rid",
+                         "pr_gapdh", "pr_tp53", "pr_losowa", "panel_przyklad", "blast_email",
+                         paste0("blast_", c("start", "reset", "wznow"), "_projekt"),
+                         paste0("blast_", c("start", "reset", "wznow"), "_sprawdz"))
+  setBookmarkExclude(POLA_POZA_ADRESEM)
+  onBookmarked(function(url) updateQueryString(url, mode = "replace"))
+  # Wklejona sekwencja potrafi mieć tysiące zasad i adres zrobiłby się nie do użycia,
+  # więc przy długim wejściu zapisujemy same ustawienia, a sekwencję pomijamy.
+  dlugie_wejscie <- function() {
+    w <- input$wejscie
+    !is.null(w) && nchar(w) > 200
+  }
+  zapisz_w_adresie <- function() {
+    setBookmarkExclude(c(POLA_POZA_ADRESEM, if (dlugie_wejscie()) "wejscie"))
+    session$doBookmark()
+  }
   # Jeden organizm na całą stronę; pusty ciąg znaczy "bez ograniczenia".
   # Gdy pola nie ma (np. w testach), trzymamy się człowieka jak dotąd.
   # Zwraca identyfikator taksonu albo "" (bez ograniczenia do organizmu). Przy wyborze
@@ -684,11 +739,14 @@ server <- function(input, output, session) {
     value = paste(readLines("data/przyklad.fasta", warn = FALSE)[-1], collapse = "")))
   observeEvent(input$panel_przyklad,
     updateTextAreaInput(session, "panel_geny", value = "GAPDH\nACTB\nTBP"))
+  # ignoreInit: przy wejściu z linku Shiny przywraca pola z adresu, a ten obserwator
+  # odpaliłby się zaraz potem i nadpisał przywróconą długość produktu wartością domyślną
+  # dla zastosowania. Ma reagować tylko wtedy, gdy użytkownik sam zmieni zastosowanie.
   observeEvent(input$zastosowanie, {
     z <- switch(input$zastosowanie, qpcr = c(70, 200), klon = c(100, 3000), c(70, 1000))
     updateNumericInput(session, "prod_min", value = z[1])
     updateNumericInput(session, "prod_max", value = z[2])
-  })
+  }, ignoreInit = TRUE)
 
   warunki <- function() {
     w <- list(na = input$na, mg = input$mg, dntp = input$dntp, oligo = input$oligo)
@@ -884,7 +942,7 @@ server <- function(input, output, session) {
       list(blad = tekst)
     }))
   })
-  observeEvent(wynik(), sel(1L))
+  observeEvent(wynik(), { sel(1L); zapisz_w_adresie() })
 
   output$wyniki <- renderUI({
     J()
@@ -1351,4 +1409,5 @@ server <- function(input, output, session) {
   })
 }
 
-shinyApp(ui, server)
+# store = "url": caly stan siedzi w adresie, nic nie zapisujemy po stronie serwera.
+shinyApp(ui, server, enableBookmarking = "url")

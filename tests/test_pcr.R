@@ -144,7 +144,7 @@ testServer(server, {
   stopifnot(abs(k$m$tabela$objetosc[k$m$tabela$nazwa == "Bufor"] - 2.5) < 1e-9)
   h <- html(output$kalkulator)
   stopifnot(grepl("Mieszanina reakcyjna", h), grepl("Program cykli", h),
-            grepl("wyliczenia, nie protokół producenta", h), grepl("22.00", h),
+            grepl("protokół NEB, nie protokół Twojego zestawu", h), grepl("22.00", h),
             grepl("Matryca DNA", h), grepl("reakcję", h))      # polskie znaki nieuszkodzone
   # ile mieszaniny trafia do probówki: to najważniejsza liczba przy stole
   ustaw(session, v_reakcji = 25, n_reakcji = 8, zapas_proc = 10)

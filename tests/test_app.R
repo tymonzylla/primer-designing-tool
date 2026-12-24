@@ -49,3 +49,19 @@ testServer(server, {
   stopifnot(grepl("nie nazwę pliku", sprawdzenie()$blad))
 })
 cat("Testy aplikacji OK\n")
+
+# --- adres strony nie może nieść adresu e-mail --------------------------------------------
+# Adres niesie ustawienia formularza, żeby po rozłączeniu dało się wrócić do swojej pracy,
+# a gotowy zestaw wysłać linkiem. Link bywa przekazywany dalej, więc e-mail podany do BLAST
+# musi zostać poza nim. Sprawdzamy to na źródle, bo to warunek, którego nie wolno zgubić.
+zrodlo <- paste(readLines("app.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+wykluczone <- regmatches(zrodlo, regexpr("POLA_POZA_ADRESEM <- c\\((?s).*?\\)\\n", zrodlo, perl = TRUE))
+stopifnot(length(wykluczone) == 1, grepl('"blast_email"', wykluczone, fixed = TRUE))
+# Przyciski też, bo zapisany numer kliknięcia uruchamiałby obliczenia zaraz po wejściu z linku
+for (guzik in c("start", "sprawdz", "panel_start"))
+  stopifnot(grepl(sprintf('"%s"', guzik), wykluczone, fixed = TRUE))
+# Obserwator zastosowania musi mieć ignoreInit, inaczej nadpisze przywrócone z adresu
+# długości produktu wartością domyślną
+stopifnot(grepl("observeEvent(input$zastosowanie", zrodlo, fixed = TRUE),
+          grepl("}, ignoreInit = TRUE)", zrodlo, fixed = TRUE))
+cat("Testy adresu z ustawieniami OK\n")

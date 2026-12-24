@@ -903,6 +903,15 @@ TEKSTY <- list(
   ui_taxid_opis = list(
     pl = "Numer znajdziesz w NCBI Taxonomy, np. świnia 9823, kura 9031, Xenopus tropicalis 8364, Arabidopsis 3702. Puste pole znaczy „bez ograniczenia do organizmu”.",
     en = "You can find the number in NCBI Taxonomy, e.g. pig 9823, chicken 9031, Xenopus tropicalis 8364, Arabidopsis 3702. An empty field means no organism restriction."),
+  ui_rozl_tytul = list(
+    pl = "Połączenie z serwerem zostało przerwane",
+    en = "The connection to the server was closed"),
+  ui_rozl_opis = list(
+    pl = "Serwer zamyka sesję po kilku minutach bez ruchu. Przeładuj stronę — adres niesie Twoje ustawienia, więc wrócą na miejsce. Wyniki trzeba przeliczyć jeszcze raz, a długą wklejoną sekwencję wkleić ponownie.",
+    en = "The server closes the session after a few idle minutes. Reload the page — the address carries your settings, so they will come back. The results have to be recomputed, and a long pasted sequence has to be pasted again."),
+  ui_rozl_guzik = list(
+    pl = "Przeładuj stronę",
+    en = "Reload the page"),
   ui_kol_ocena = list(
     pl = "Ocena",
     en = "Score"),
