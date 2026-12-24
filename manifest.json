@@ -927,6 +927,9 @@
     "R/narzedzia.R": {
       "checksum": "f47f17652b32c92187005832f0533394"
     },
+    "R/pcr.R": {
+      "checksum": "995d9f3f9934d84a606b71585750db33"
+    },
     "R/primer_design.R": {
       "checksum": "079329ee07fa9c09d2838add043549d3"
     },
@@ -934,10 +937,10 @@
       "checksum": "9069c125108978b40f53aa2912dd4c61"
     },
     "README.md": {
-      "checksum": "f019ce4daa0eea60b707f68caa858c6c"
+      "checksum": "f46283acebccd08c6fbad47fb07c1d19"
     },
     "app.R": {
-      "checksum": "86a10357302bb65530c90c9207e62784"
+      "checksum": "1022e3cec131357f3e5485126a16883c"
     },
     "data/przyklad.fasta": {
       "checksum": "56d8cd10752074111c7cb1f1f6c2fb96"
@@ -956,6 +959,9 @@
     },
     "tests/test_ncbi_na_zywo.R": {
       "checksum": "912753a79ddcf733400bd713dd8984ce"
+    },
+    "tests/test_pcr.R": {
+      "checksum": "8fa7a81380904c946881e144ccb2badb"
     },
     "tests/test_v04.R": {
       "checksum": "13b9873458f062278870625ae8b8d81d"

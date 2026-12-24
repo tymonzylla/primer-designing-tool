@@ -1,7 +1,10 @@
-# Aplikacja Shiny v0.6. Uruchom z folderu projektu: Rscript -e 'shiny::runApp(".", launch.browser=TRUE)'
+# Aplikacja Shiny v0.7. Uruchom z folderu projektu: Rscript -e 'shiny::runApp(".", launch.browser=TRUE)'
 # Serwery często mają język bez UTF-8, wtedy polskie znaki wyświetlają się jako <U+017A>. Wymuszamy UTF-8.
 # UWAGA: nie używaj polskich liter w NAZWACH argumentów (c("Zażółć" = 1)), bo przy takim języku się psują;
 # etykiety zapisuj jako wartości: setNames(c("a", "b"), c("Zażółć", "Gęślą")).
+# UWAGA 2: nie mieszaj w jednym napisie polskich liter z zapisem \uXXXX ("reakcję (\u00b5l)").
+# R przy takim mieszaniu przelicza napis na kodowanie systemu już na etapie wczytywania pliku
+# i polskie litery się psują. Znaki specjalne wpisuj wprost: µ, °, ×, ∞.
 if (!isTRUE(l10n_info()[["UTF-8"]])) {
   for (loc in c("C.UTF-8", "en_US.UTF-8", "pl_PL.UTF-8"))
     if (nzchar(suppressWarnings(Sys.setlocale("LC_ALL", loc)))) break
@@ -12,13 +15,17 @@ source("R/specificity.R")
 source("R/narzedzia.R")
 source("R/anotacje.R")
 source("R/blast.R")
+source("R/pcr.R")
 
 styl <- "
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap');
 :root{--tlo:#eef2f4;--biel:#fff;--tusz:#12263a;--szary:#5d6f7e;--f:#0b7a75;--r:#b5367a;--ogon:#c0630a;--linia:#d3dde3}
 body{background:var(--tlo);color:var(--tusz);font-family:'IBM Plex Sans',system-ui,sans-serif}
 .uklad{display:grid;grid-template-columns:340px minmax(0,1fr);gap:28px;max-width:1300px;margin:auto;padding:24px 8px}
-@media(max-width:800px){.uklad{grid-template-columns:1fr}}
+/* Bez min-width:0 elementy siatki nie zwężają się poniżej szerokości swojej zawartości
+   i na telefonie rozpychają stronę (panel boczny robił się szerszy niż ekran). */
+.uklad>*{min-width:0}
+@media(max-width:800px){.uklad{grid-template-columns:1fr;gap:18px;padding:16px 12px}}
 h1{font-size:28px;font-weight:600;margin:0 0 16px}
 .panel,.mapa,.karta{background:var(--biel);border:1px solid var(--linia);border-radius:8px;padding:18px}
 .panel{align-self:start}
@@ -36,6 +43,18 @@ summary{display:list-item;cursor:pointer;margin:8px 0 14px;font-weight:600}
 #zakladka input:checked + span{background:var(--tusz);color:#fff}
 .przyklad{padding:0;margin:-8px 0 14px;font-size:13px}
 .mapa{margin-bottom:20px}.mapa svg{width:100%;height:auto}
+/* Na wąskim ekranie mapka ściśnięta do szerokości telefonu ma nieczytelne podpisy,
+   więc zamiast skalować ją w dół, pozwalamy przesuwać ją palcem. */
+@media(max-width:700px){
+  .mapa-przewijana{overflow-x:auto}
+  .mapa-przewijana svg{width:640px;max-width:none}
+  .zel svg{width:160px}
+  /* palec potrzebuje większego celu niż kursor myszy */
+  .kopiuj{padding:9px 14px;font-size:13px;margin:4px 6px 0 0}
+  .przyciski{gap:8px}
+  h1{font-size:24px}
+  .seq{font-size:14px}
+}
 .wiersz-mapy{cursor:pointer}.wiersz-mapy:hover rect{fill:#eef2f4}
 .karty{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px;margin-top:14px}
 @media(max-width:500px){.karty{grid-template-columns:1fr}}
@@ -113,12 +132,14 @@ wybor_enzymu <- function(id, etykieta)
               choices = c("brak" = "", setNames(names(ENZYMY), sprintf("%s (%s)", names(ENZYMY), ENZYMY))))
 
 ui <- fluidPage(
+  # Shiny sam dodaje <meta name="viewport">, więc tu go nie powtarzamy
   tags$head(tags$title("Projektant starterów"), tags$style(HTML(styl)), tags$script(HTML(skrypt))),
   div(class = "uklad",
     div(class = "panel",
       h1("Projektant starterów"),
       radioButtons("zakladka", NULL, inline = TRUE,
-                   choices = setNames(c("projekt", "sprawdz"), c("Projektuj", "Sprawdź własne"))),
+                   choices = setNames(c("projekt", "sprawdz", "mieszanina"),
+                                      c("Projektuj", "Sprawdź własne", "Mieszanina i cykle"))),
 
       conditionalPanel("input.zakladka == 'projekt'",
         textAreaInput("wejscie", "Sekwencja, FASTA lub numer accession", rows = 6,
@@ -183,6 +204,23 @@ ui <- fluidPage(
         textInput("chk_f", "Starter forward (5'→3')", width = "100%"),
         textInput("chk_r", "Starter reverse (5'→3')", width = "100%")),
 
+      conditionalPanel("input.zakladka == 'mieszanina'",
+        div(class = "dwa",
+          liczba("v_reakcji", "Objętość reakcji (µl)", 25),
+          liczba("n_reakcji", "Liczba reakcji", 8),
+          liczba("zapas", "Zapas na straty (%)", 10),
+          liczba("cykli", "Liczba cykli", 35)),
+        selectInput("polimeraza", "Polimeraza", width = "100%",
+                    choices = setNames(names(POLIMERAZY), vapply(POLIMERAZY, function(x) x$nazwa, ""))),
+        checkboxInput("pcr_z_pary", "Weź Ta i długość produktu z wybranej pary", TRUE),
+        conditionalPanel("!input.pcr_z_pary",
+          div(class = "dwa",
+            liczba("pcr_ta", "Ta (°C)", 55),
+            liczba("pcr_produkt", "Produkt (pz)", 500))),
+        tags$details(
+          tags$summary("Stężenia składników"),
+          uiOutput("pola_skladnikow"))),
+
       tags$details(
         tags$summary("Warunki reakcji"),
         div(class = "dwa",
@@ -197,6 +235,7 @@ ui <- fluidPage(
     div(
       conditionalPanel("input.zakladka == 'projekt'", uiOutput("wyniki")),
       conditionalPanel("input.zakladka == 'sprawdz'", uiOutput("sprawdzenie")),
+      conditionalPanel("input.zakladka == 'mieszanina'", uiOutput("kalkulator")),
       div(class = "ograniczenia",
         tags$b("Ograniczenia. "),
         "Specyficzność jest sprawdzana tylko w podanej bazie sekwencji, to nie BLAST na całym genomie. ",
@@ -547,7 +586,7 @@ server <- function(input, output, session) {
     if (!nrow(r$w)) return(div(class = "panel", r$uwaga,
       " Poszerz zakres Tm, GC lub długości produktu albo złagodź ograniczenia eksonów i izoform."))
     tagList(
-      div(class = "mapa",
+      div(class = "mapa mapa-przewijana",
         div(class = "opis", paste("Matryca:", r$n, "pz. Kliknij wiersz, aby zobaczyć szczegóły pary.",
                                   if (length(r$zl)) "Pomarańczowe linie to granice eksonów.")),
         mapka(r$w, r$n, r$zl)),
@@ -572,7 +611,7 @@ server <- function(input, output, session) {
       else div(class = "uwaga ok", sprintf("%s nie tnie wewnątrz produktu.", e)))
     rozmiar <- if (x$produkt_calk != x$produkt_pz)
       sprintf("produkt %d pz (z ogonami %d pz)", x$produkt_pz, x$produkt_calk) else sprintf("produkt %d pz", x$produkt_pz)
-    div(id = "szczegoly", class = "karta szczegoly",
+    div(class = "karta szczegoly",
       div(class = "gora", tags$b(sprintf("Wybrana para: %d", i)), span(rozmiar)),
       div(class = "kolumny",
         div(
@@ -607,6 +646,104 @@ server <- function(input, output, session) {
                            dlugosc_nt = nchar(pelne), tm_czesci_przyl_C = c(x$tm_f, x$tm_r)),
                 plik, row.names = FALSE)
     })
+
+  # --- kalkulator mieszaniny i cykli
+  SK <- domyslne_skladniki()
+
+  output$pola_skladnikow <- renderUI({
+    lapply(seq_len(nrow(SK)), function(i) {
+      tagList(
+        div(class = "opis", SK$nazwa[i]),
+        div(class = "dwa",
+          numericInput(paste0("sk_wyj_", i), paste("wyjściowe", SK$jedn_wyj[i]), SK$wyjsciowe[i]),
+          numericInput(paste0("sk_kon_", i),
+                       paste(if (SK$tryb[i] == "ilosc") "na reakcję" else "końcowe", SK$jedn_konc[i]),
+                       SK$koncowe[i])))
+    })
+  })
+
+  kalkulacja <- reactive({
+    tryCatch({
+      sk <- SK
+      for (i in seq_len(nrow(sk))) {
+        w <- input[[paste0("sk_wyj_", i)]]; k <- input[[paste0("sk_kon_", i)]]
+        if (!is.null(w)) sk$wyjsciowe[i] <- w
+        if (!is.null(k)) sk$koncowe[i] <- k
+      }
+      m <- mieszanina(sk, input$v_reakcji, input$n_reakcji, input$zapas)
+      r <- wynik_bezpieczny()
+      z_pary <- isTRUE(input$pcr_z_pary) && !is.null(r)
+      ta <- if (z_pary) r$ta else input$pcr_ta
+      produkt <- if (z_pary) r$produkt else input$pcr_produkt
+      if (is.null(ta) || is.null(produkt)) stop("Podaj Ta i długość produktu.")
+      list(m = m, prog = program_cykli(ta, produkt, input$polimeraza, input$cykli),
+           czas = czas_programu_min(produkt, input$polimeraza, input$cykli),
+           ta = ta, produkt = produkt, z_pary = z_pary, para = if (z_pary) r$i else NA_integer_)
+    }, error = function(e) list(blad = conditionMessage(e)))
+  })
+
+  # dane wybranej pary, jeśli są; NULL gdy jeszcze nie projektowano
+  wynik_bezpieczny <- reactive({
+    if (input$start == 0) return(NULL)
+    r <- wynik()
+    if (!is.null(r$blad) || !nrow(r$w)) return(NULL)
+    i <- min(sel(), nrow(r$w))
+    list(ta = r$w$ta[i], produkt = r$w$produkt_calk[i], i = i)
+  })
+
+  output$kalkulator <- renderUI({
+    k <- kalkulacja()
+    if (!is.null(k$blad)) return(div(class = "panel zle", k$blad))
+    m <- k$m
+    liczby <- function(x) formatC(x, format = "f", digits = 2)
+    wiersze <- lapply(seq_len(nrow(m$tabela)), function(i) {
+      osobno <- m$tabela$nazwa[i] %in% m$osobno
+      tags$tr(
+        tags$td(m$tabela$nazwa[i]),
+        tags$td(liczby(m$tabela$objetosc[i])),
+        tags$td(if (osobno) "—" else liczby(m$tabela$na_mieszanine[i])))
+    })
+    div(
+      div(class = "mapa",
+        tags$b("Mieszanina reakcyjna"),
+        div(class = "opis", sprintf(
+          "%s reakcji po %s µl, zapas %s%%, czyli mieszanina na %s reakcji.",
+          m$n_reakcji, m$v_reakcji, m$zapas_proc, formatC(m$mnoznik, format = "f", digits = 1))),
+        if (m$za_duzo) div(class = "uwaga zle", sprintf(
+          "Składniki zajmują %s µl, czyli więcej niż cała reakcja (%s µl). Zwiększ objętość reakcji albo zmniejsz stężenia.",
+          liczby(m$suma_skladnikow), m$v_reakcji)),
+        tags$table(class = "tab",
+          tags$thead(tags$tr(tags$th("Składnik"), tags$th("Na 1 reakcję (µl)"),
+                             tags$th("Na mieszaninę (µl)"))),
+          tags$tbody(wiersze)),
+        if (length(m$osobno))
+          div(class = "opis", paste0(paste(m$osobno, collapse = ", "),
+            " dodaj osobno do każdej probówki, dlatego nie liczy się do wspólnej mieszaniny.")),
+        div(class = "przyciski",
+          tags$button("Kopiuj mieszaninę", class = "kopiuj", type = "button", onclick = "kopiuj(this)",
+            `data-seq` = paste(c(sprintf("Mieszanina PCR: %d reakcji po %s ul (zapas %s%%)",
+                                         m$n_reakcji, m$v_reakcji, m$zapas_proc),
+              sprintf("%s: %s ul na reakcje, %s ul na mieszanine", m$tabela$nazwa,
+                      liczby(m$tabela$objetosc),
+                      ifelse(m$tabela$nazwa %in% m$osobno, "-", liczby(m$tabela$na_mieszanine)))),
+              collapse = "\n")))),
+
+      div(class = "mapa",
+        tags$b("Program cykli"),
+        div(class = "opis", if (k$z_pary)
+          sprintf("Ta %.1f °C i produkt %d pz z wybranej pary %d.", k$ta, as.integer(k$produkt), k$para)
+          else sprintf("Ta %.1f °C i produkt %d pz wpisane ręcznie.", k$ta, as.integer(k$produkt))),
+        tags$table(class = "tab",
+          tags$thead(tags$tr(tags$th("Etap"), tags$th("Temperatura (°C)"), tags$th("Czas"), tags$th("Cykle"))),
+          tags$tbody(lapply(seq_len(nrow(k$prog)), function(i) tags$tr(
+            tags$td(k$prog$etap[i]), tags$td(k$prog$temperatura[i]),
+            tags$td(k$prog$czas[i]), tags$td(k$prog$cykle[i]))))),
+        div(class = "opis", sprintf("Szacowany czas programu: około %d minut (bez czasu na zmiany temperatury).",
+                                    round(k$czas))),
+        div(class = "uwaga zle", tags$b("To są wyliczenia, nie protokół producenta. "),
+            "Czasy, temperatury i stężenia sprawdź w instrukcji swojej polimerazy — ",
+            "różne zestawy wymagają innych warunków.")))
+  })
 
   # --- sprawdzanie własnych starterów
   sprawdzenie <- eventReactive(input$sprawdz, {
