@@ -921,5 +921,14 @@ TEKSTY <- list(
   ui_dg3 = list(
     pl = "stabilność końca 3′ %.1f kcal/mol",
     en = "3′ end stability %.1f kcal/mol"),
+  ui_tylko_cds = list(
+    pl = "Projektuj tylko w regionie kodującym (CDS)",
+    en = "Design only within the coding region (CDS)"),
+  ui_blad_bez_cds = list(
+    pl = "Ten rekord nie ma adnotacji regionu kodującego (CDS). Odznacz to pole albo podaj inny numer accession.",
+    en = "This record has no coding region (CDS) annotation. Clear that box or give another accession number."),
+  ui_blad_cds_pusty = list(
+    pl = "Po zawężeniu do regionu kodującego nie zostaje miejsca na startery. Poszerz zakresy albo odznacz to pole.",
+    en = "Narrowing to the coding region leaves no room for primers. Widen the ranges or clear that box."),
   jedn_min_s = list(pl = "%d min %d s", en = "%d min %d s")
 )

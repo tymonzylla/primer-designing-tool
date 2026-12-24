@@ -165,7 +165,7 @@ source("app.R", local = TRUE)
 pobierz_tekst <- makieta                       # app.R ponownie wczytało anotacje.R, więc podmieniamy jeszcze raz
 domyslne_wej <- list(zakladka = "projekt", wejscie = "NM_999001", zastosowanie = "pcr", baza = "",
   enz_f = "", klamra_f = "", enz_r = "", klamra_r = "", enz_pokaz = NULL,
-  exon_tryb = "brak", zlacza_reczne = "", izo_tryb = "brak",
+  exon_tryb = "brak", zlacza_reczne = "", izo_tryb = "brak", tylko_cds = FALSE,
   prod_min = 70, prod_max = 600, tm_min = 57, tm_max = 63, tm_opt = 60, tm_roznica = 3,
   dl_min = 18, dl_max = 25, dl_opt = 20, ile = 8, gc_min = 40, gc_max = 60,
   zakres_f = "", zakres_r = "", wlasny_f = "", wlasny_r = "", preferuj_3 = FALSE,
@@ -201,6 +201,21 @@ testServer(server, {
   pobierz_tekst <<- function(url) if (grepl("elink", url)) stop("cannot open the connection") else makieta(url)
   ustaw(session, start = 9, izo_tryb = "pokaz"); stopifnot(grepl("Nie udało się pobrać izoform", wynik()$blad))
   pobierz_tekst <<- makieta
+  # ograniczenie do regionu kodującego (w rekordzie testowym CDS to 21..570)
+  ustaw(session, start = 11, tylko_cds = TRUE)
+  r <- wynik()
+  stopifnot(is.null(r$blad), nrow(r$w) > 0, all(r$w$start_f >= 21), all(r$w$koniec_r <= 570))
+  # razem z własnym zakresem bierzemy część wspólną
+  ustaw(session, start = 12, tylko_cds = TRUE, zakres_f = "100-200", zakres_r = "300-400")
+  r <- wynik()
+  stopifnot(is.null(r$blad), all(r$w$start_f >= 100), all(r$w$koniec_r <= 400))
+  # brak adnotacji CDS daje czytelny komunikat
+  ustaw(session, start = 13, wejscie = izo_seq[["A"]], tylko_cds = TRUE)
+  stopifnot(grepl("regionu kodującego", wynik()$blad))
+  # zawężenie do pustego zakresu też
+  ustaw(session, start = 14, tylko_cds = TRUE, zakres_f = "580-599", zakres_r = "580-599")
+  stopifnot(grepl("nie zostaje miejsca", wynik()$blad))
+
   # zwykłe projektowanie bez tych opcji nadal działa
   ustaw(session, start = 10); r <- wynik()
   stopifnot(is.null(r$blad), is.null(r$izo), length(r$zl) == 3, !grepl("Izoformy genu", html(output$wyniki)))

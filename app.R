@@ -174,6 +174,7 @@ ui <- function(request) {
                                            tlumacz("ui_exon_na_zlaczu")))),
           textInput("zlacza_reczne", tlumacz("ui_granice_reczne"), width = "100%",
                     placeholder = tlumacz("ui_granice_ph")),
+          checkboxInput("tylko_cds", tlumacz("ui_tylko_cds")),
           selectInput("izo_tryb", tlumacz("ui_izoformy"), width = "100%",
                       choices = setNames(c("brak", "pokaz", "wszystkie"),
                                          c(tlumacz("ui_izo_brak"), tlumacz("ui_izo_pokaz"),
@@ -639,6 +640,18 @@ server <- function(input, output, session) {
       if (any(reczne < 1 | reczne >= nchar(szablon)))
         stop(tlumacz("blad_granica_zakres", nchar(szablon) - 1L))
       zl <- sort(unique(c(tr$zlacza, reczne)))
+
+      # Ograniczenie do regionu kodującego: zawężamy zakresy obu starterów.
+      # Jeśli użytkownik wpisał własne zakresy, bierzemy część wspólną.
+      if (isTRUE(input$tylko_cds)) {
+        if (is.null(tr$cds)) stop(tlumacz("ui_blad_bez_cds"))
+        przeciecie <- function(z) if (is.null(z)) unname(tr$cds)
+          else c(max(z[1], tr$cds[["od"]]), min(z[2], tr$cds[["do"]]))
+        p$zakres_f <- przeciecie(p$zakres_f)
+        p$zakres_r <- przeciecie(p$zakres_r)
+        if (p$zakres_f[1] >= p$zakres_f[2] || p$zakres_r[1] >= p$zakres_r[2])
+          stop(tlumacz("ui_blad_cds_pusty"))
+      }
       if (input$exon_tryb != "brak" && !length(zl))
         stop(tlumacz("ui_blad_bez_adn"))
 
