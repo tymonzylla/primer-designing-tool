@@ -13,13 +13,39 @@ t <- m$tabela
 we <- function(n) t$objetosc[t$nazwa == n]
 stopifnot(blisko(we("Bufor"), 2.5))                 # 1x z 10x w 25 µl
 stopifnot(blisko(we("dNTP (każdy)"), 0.5))          # 0,2 mM z 10 mM
-stopifnot(blisko(we("Starter F"), 1.0))             # 0,4 µM z 10 µM
-stopifnot(blisko(we("Starter R"), 1.0))
-stopifnot(blisko(we("MgCl\u2082"), 0))              # 0 mM = nie dodajemy (jest w buforze)
-stopifnot(blisko(we("Polimeraza"), 0.25))           # 1,25 U przy 5 U/µl
+stopifnot(blisko(we("Starter F"), 0.5))             # 0,2 µM z 10 µM (NEB M0273)
+stopifnot(blisko(we("Starter R"), 0.5))
+stopifnot(blisko(we("MgCl\u2082"), 0))              # dodatek ponad to, co wnosi bufor
+stopifnot(blisko(we("Polimeraza"), 0.125))          # 0,025 U/µl przy 5 U/µl = 1,25 U na 50 µl
 stopifnot(blisko(we("Matryca DNA"), 2.0))           # 50 ng przy 25 ng/µl
-stopifnot(blisko(we("Woda"), 25 - (2.5 + 0.5 + 1 + 1 + 0.25 + 2)))
+stopifnot(blisko(we("Woda"), 25 - (2.5 + 0.5 + 0.5 + 0.5 + 0.125 + 2)))
 stopifnot(blisko(sum(t$objetosc), 25))              # wszystko sumuje się do objętości reakcji
+
+# --- zgodność z tabelami protokołów producenta -------------------------------------------
+# Każda liczba poniżej stoi wprost w protokole, którego nazwa jest w POLIMERAZY$...$zrodlo,
+# więc ten test sprawdza nie "czy się liczy", tylko "czy wychodzi to, co pisze producent".
+# Kolumny protokołu: bufor, dNTP, starter F, starter R, polimeraza.
+protokoly <- list(
+  list(pol = "taq",     v = 25, oczekiwane = c(2.5, 0.5, 0.5,  0.5,  0.125)),
+  list(pol = "taq",     v = 50, oczekiwane = c(5.0, 1.0, 1.0,  1.0,  0.25)),
+  list(pol = "korekta", v = 25, oczekiwane = c(5.0, 0.5, 1.25, 1.25, 0.25)),
+  list(pol = "korekta", v = 50, oczekiwane = c(10,  1.0, 2.5,  2.5,  0.5)))
+for (pr in protokoly) {
+  mp <- mieszanina(domyslne_skladniki(pr$pol), v_reakcji = pr$v, n_reakcji = 1)
+  wz <- mp$tabela$objetosc[match(c("Bufor", "dNTP (każdy)", "Starter F", "Starter R", "Polimeraza"),
+                                 mp$tabela$nazwa)]
+  stopifnot(blisko(wz, pr$oczekiwane), blisko(sum(mp$tabela$objetosc), pr$v))
+}
+# Bufor do polimerazy korygującej jest 5x, do Taq 10x - to była cicha pomyłka do wersji 1.0,
+# bo obie dostawały tę samą 1/10 objętości.
+stopifnot(POLIMERAZY$taq$bufor_x == 10, POLIMERAZY$korekta$bufor_x == 5)
+# MgCl2 to DODATEK ponad magnez z buforu, nie całe stężenie
+stopifnot(blisko(domyslne_skladniki("taq", mg_docelowe = 2.5)$koncowe[5], 1.0),
+          blisko(domyslne_skladniki("taq", mg_docelowe = 1.5)$koncowe[5], 0),
+          blisko(domyslne_skladniki("taq", mg_docelowe = 0.5)$koncowe[5], 0),
+          blisko(domyslne_skladniki("korekta", mg_docelowe = 2.5)$koncowe[5], 0.5))
+# Nieznana polimeraza nie może przejść po cichu
+stopifnot(inherits(try(domyslne_skladniki("wymyslona"), silent = TRUE), "try-error"))
 stopifnot(!m$za_duzo, m$osobno == "Matryca DNA")
 
 # --- 2. skalowanie na wiele reakcji i zapas ------------------------------------------------
@@ -66,7 +92,12 @@ stopifnot(sekundy_mmss(30) == "30 s", sekundy_mmss(60) == "1 min",
 
 # --- 6. program cykli ---------------------------------------------------------------------------
 p <- program_cykli(ta = 55, produkt_pz = 337, polimeraza = "taq", cykli = 35)
-stopifnot(nrow(p) == 6, p$temperatura[1] == 95, p$temperatura[3] == 55, p$temperatura[4] == 72)
+# Temperatura wydłużania idzie z protokołu polimerazy, a nie jest wpisana na sztywno:
+# NEB M0273 dla Taq w buforze standardowym podaje 68 °C, NEB M0491 dla Q5 podaje 72 °C.
+stopifnot(nrow(p) == 6, p$temperatura[1] == 95, p$temperatura[3] == 55,
+          p$temperatura[4] == POLIMERAZY$taq$wydl_temp, p$temperatura[4] == 68,
+          p$temperatura[5] == POLIMERAZY$taq$koncowe_temp)
+stopifnot(program_cykli(55, 337, "korekta")$temperatura[4] == 72)
 stopifnot(p$czas[4] == "25 s")      # 337 pz * 60 s/kb = 20,2 s -> w górę do 25 s
 stopifnot(p$cykle[2] == "35\u00d7", p$czas[6] == "\u221e")
 # dłuższy produkt = dłuższe wydłużanie
@@ -82,8 +113,9 @@ stopifnot(grepl("Nieznany typ", blad(program_cykli(55, 300, "zla"))),
           grepl("temperaturę", blad(program_cykli(NA, 300))))
 
 # --- 7. czas trwania programu -------------------------------------------------------------------
+pt <- POLIMERAZY$taq                 # czasy bierzemy z protokołu, nie wpisujemy ich tu drugi raz
 ct <- czas_programu_min(337, "taq", 35)
-stopifnot(abs(ct - (180 + 35 * (30 + 30 + 25) + 300) / 60) < 1e-9, ct > 50, ct < 60)
+stopifnot(abs(ct - (pt$wst_denat_s + 35 * (pt$denat_s + pt$przyl_s + 25) + pt$koncowe_s) / 60) < 1e-9, ct > 50, ct < 60)
 stopifnot(czas_programu_min(337, "korekta", 35) < ct)     # korektorska szybsza
 cat("Testy kalkulatora PCR OK\n")
 

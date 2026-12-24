@@ -69,4 +69,52 @@ nieuzyte <- names(TEKSTY)[!vapply(names(TEKSTY),
   function(k) grepl(paste0('"', k, '"'), kod, fixed = TRUE), TRUE)]
 if (length(nieuzyte)) stop("Klucze w słowniku, z których nikt nie korzysta: ",
                            paste(nieuzyte, collapse = ", "))
+# --- 7. w wersji angielskiej nic polskiego nie wycieka do WYJŚCIA ---------------------------
+# Punkty 5 i 6 pilnują samego słownika, ale nie łapią tekstu wpisanego wprost w kod, który
+# generuje HTML albo SVG. Tak właśnie przeszło "337 pz" i podpis żelu w wersji angielskiej:
+# oba siedziały w sprintf w R/narzedzia.R, więc żaden test słownika nie mógł ich zobaczyć.
+source("R/primer_design.R"); source("R/specificity.R"); source("R/narzedzia.R")
+jezyk_ustaw("en")
+set.seed(3)
+szab <- paste(sample(c("A", "C", "G", "T"), 600, TRUE), collapse = "")
+w <- zaprojektuj_startery(szab, ile = 1, produkt = c(100, 300))
+w <- dodaj_ogony(w, zbuduj_ogon("BamHI", "AAA"), zbuduj_ogon("EcoRI", "AAA"))
+wyjscie <- c(
+  zel_svg(337), zel_svg(9000),
+  zel_panelu_svg(c(400, 250), c("GAPDH", "ACTB")),
+  widok_sekwencji(szab, w[1, ], enzymy = "BamHI"),
+  paste(rysuj_dimer("GCGCGCGCGC", "GCGCGCGCGC", 0), collapse = "\n"),
+  paste(rysuj_spinke("GGGGCAAAATGCCCC", najlepsza_spinka("GGGGCAAAATGCCCC")), collapse = "\n"))
+razem <- paste(wyjscie, collapse = "\n")
+# polskie znaki diakrytyczne
+diakr <- regmatches(razem, gregexpr("[\u0105\u0107\u0119\u0142\u0144\u00f3\u015b\u017a\u017c\u0104\u0106\u0118\u0141\u0143\u00d3\u015a\u0179\u017b]", razem))[[1]]
+if (length(diakr)) stop("Polskie znaki w wyjściu wersji angielskiej: ", paste(unique(diakr), collapse = ""))
+# polskie słowa, które najłatwiej zostawić w sprintf
+for (slowo in c("\\bpz\\b", "\\bzel\\b", "\\bpara\\b", "\\bstarter\\b", "\\bdlugosc\\b"))
+  if (grepl(slowo, razem, ignore.case = TRUE))
+    stop("Polskie słowo w wyjściu wersji angielskiej: ", slowo)
+# a w wersji polskiej te same rysunki mają być po polsku
+jezyk_ustaw("pl")
+stopifnot(grepl("337 pz", zel_svg(337), fixed = TRUE),
+          grepl("Wirtualny", zel_svg(337), fixed = TRUE))
+jezyk_ustaw("en")
+stopifnot(grepl("337 bp", zel_svg(337), fixed = TRUE))
+jezyk_ustaw("pl")
+
+# --- 8. eksport CSV -------------------------------------------------------------------------
+jezyk_ustaw("pl")
+pl_plik <- tempfile(fileext = ".csv"); zapisz_csv(w, pl_plik)
+bajty <- readBin(pl_plik, "raw", 3)
+stopifnot(identical(as.integer(bajty), c(239L, 187L, 191L)))      # BOM dla Excela
+linia <- readLines(pl_plik, warn = FALSE, encoding = "UTF-8")[1]
+stopifnot(grepl(";", linia, fixed = TRUE), !grepl("forward_pelny", linia, fixed = TRUE),
+          grepl("Produkt (pz)", linia, fixed = TRUE))
+jezyk_ustaw("en")
+en_plik <- tempfile(fileext = ".csv"); zapisz_csv(w, en_plik)
+stopifnot(!identical(as.integer(readBin(en_plik, "raw", 3)), c(239L, 187L, 191L)))
+linia_en <- readLines(en_plik, warn = FALSE, encoding = "UTF-8")[1]
+stopifnot(grepl("Product (bp)", linia_en, fixed = TRUE), !grepl(";", linia_en, fixed = TRUE))
+unlink(c(pl_plik, en_plik))
+jezyk_ustaw("pl")
+
 cat("Testy słownika OK (", length(TEKSTY), "kluczy )\n")

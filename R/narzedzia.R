@@ -92,13 +92,15 @@ zel_svg <- function(bp, drabina = c(100, 200, 300, 500, 750, 1000, 1500, 2000, 3
   y <- function(x) 18 + (gora - log10(pmin(pmax(x, 100), 5000))) / (gora - dol) * 164
   prazki <- sprintf("<rect x='44' y='%.1f' width='48' height='2.5' fill='#cfd9df'/><text x='38' y='%.1f' font-size='9' text-anchor='end' fill='#9fb3c1'>%d</text>",
                     y(drabina) - 1, y(drabina) + 3, as.integer(drabina))
-  uwaga <- if (bp > 5000) "<text x='145' y='196' font-size='9' text-anchor='middle' fill='#9fb3c1'>&gt; 5000 pz</text>" else ""
-  sprintf(paste0("<svg viewBox='0 0 190 200' role='img' aria-label='Wirtualny żel agarozowy'>",
+  uwaga <- if (bp > 5000) sprintf("<text x='145' y='196' font-size='9' text-anchor='middle' fill='#9fb3c1'>%s</text>",
+                                  sub("^>", "&gt;", tlumacz("ui_zel_powyzej"))) else ""
+  sprintf(paste0("<svg viewBox='0 0 190 200' role='img' aria-label='%s'>",
                  "<rect width='190' height='200' rx='6' fill='#12263a'/>%s",
                  "<rect x='118' y='14' width='54' height='6' rx='2' fill='#0b2030'/>",
                  "<rect x='118' y='%.1f' width='54' height='3.5' fill='#ffffff'/>",
-                 "<text x='145' y='%.1f' font-size='10' text-anchor='middle' fill='#ffffff'>%d pz</text>%s</svg>"),
-          paste(prazki, collapse = ""), y(bp) - 1.5, min(y(bp) + 15, 192), as.integer(bp), uwaga)
+                 "<text x='145' y='%.1f' font-size='10' text-anchor='middle' fill='#ffffff'>%s</text>%s</svg>"),
+          tlumacz("ui_zel_opis"), paste(prazki, collapse = ""), y(bp) - 1.5,
+          min(y(bp) + 15, 192), tlumacz("ui_jedn_pz", as.integer(bp)), uwaga)
 }
 
 # Żel całego panelu: drabina i JEDNA ścieżka ze wszystkimi produktami. W multipleksie
@@ -293,3 +295,39 @@ rysuj_spinke <- function(p, s) {
 }
 
 rev_txt <- function(x) paste(rev(strsplit(x, "")[[1]]), collapse = "")
+
+# --- Eksport CSV ------------------------------------------------------------------------
+# Nagłówki zrozumiałe dla człowieka zamiast wewnętrznych nazw kolumn, i format, który otwiera
+# się w polskim Excelu: BOM (inaczej Excel czyta UTF-8 jako Windows-1250 i psuje ogonki),
+# średnik jako separator i przecinek dziesiętny. W wersji angielskiej zostaje przecinek i kropka.
+CSV_KOLUMNY <- c(
+  forward = "csv_forward", reverse = "csv_reverse", produkt_pz = "csv_produkt",
+  tm_f = "csv_tm_f", tm_r = "csv_tm_r", gc_f = "csv_gc_f", gc_r = "csv_gc_r",
+  ta = "csv_ta", start_f = "csv_start_f", koniec_r = "csv_koniec_r",
+  kara = "csv_ocena", uboczne = "csv_uboczne", gdzie = "csv_gdzie",
+  ogon_f = "csv_ogon_f", ogon_r = "csv_ogon_r",
+  forward_pelny = "csv_forward_pelny", reverse_pelny = "csv_reverse_pelny",
+  produkt_calk = "csv_produkt_calk", tm_f_pelny = "csv_tm_f_pelny",
+  tm_r_pelny = "csv_tm_r_pelny",
+  izo_razem = "csv_izo_razem", izo_ile = "csv_izo_ile", izo_opis = "csv_izo_opis")
+
+naglowki_csv <- function(d) {
+  znane <- intersect(names(CSV_KOLUMNY), names(d))
+  d <- d[, c(znane, setdiff(names(d), znane)), drop = FALSE]   # znane kolumny w ustalonej kolejności
+  names(d)[seq_along(znane)] <- vapply(CSV_KOLUMNY[znane], tlumacz, "", USE.NAMES = FALSE)
+  d
+}
+
+zapisz_csv <- function(d, plik, naglowki = TRUE) {
+  if (naglowki) d <- naglowki_csv(d)
+  pl <- jezyk() == "pl"
+  tmp <- tempfile(fileext = ".csv")
+  on.exit(unlink(tmp), add = TRUE)
+  utils::write.table(d, tmp, sep = if (pl) ";" else ",", dec = if (pl) "," else ".",
+                     row.names = FALSE, qmethod = "double", fileEncoding = "UTF-8")
+  tekst <- paste0(paste(readLines(tmp, warn = FALSE, encoding = "UTF-8"), collapse = "\r\n"), "\r\n")
+  con <- file(plik, open = "wb")
+  on.exit(close(con), add = TRUE)
+  writeBin(c(if (pl) as.raw(c(0xEF, 0xBB, 0xBF)), charToRaw(enc2utf8(tekst))), con)
+  invisible(plik)
+}

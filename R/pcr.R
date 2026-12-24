@@ -12,18 +12,31 @@ if (!exists("tlumacz")) source("R/teksty.R")
 
 isTRUE_wek <- function(x) !is.na(x) & x
 
-# Typowy skład reakcji 25 µl na polimerazie typu Taq
-domyslne_skladniki <- function() data.frame(
-  nazwa      = vapply(c("skl_bufor", "skl_dntp", "skl_starter_f", "skl_starter_r", "skl_mgcl2",
-                        "skl_polimeraza", "skl_matryca"), tlumacz, ""),
-  tryb       = c("stezenie", "stezenie", "stezenie", "stezenie", "stezenie", "ilosc", "ilosc"),
-  wyjsciowe  = c(10, 10, 10, 10, 25, 5, 25),
-  jedn_wyj   = c("×", "mM", "µM", "µM", "mM", "U/µl", "ng/µl"),
-  koncowe    = c(1, 0.2, 0.4, 0.4, 0, 1.25, 50),
-  jedn_konc  = c("×", "mM", "µM", "µM", "mM", "U", "ng"),
-  # matrycę zwykle dodaje się osobno do każdej probówki, nie do wspólnej mieszaniny
-  osobno     = c(FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, TRUE),
-  stringsAsFactors = FALSE)
+# Skład mieszaniny zależy od polimerazy, a nie tylko od objętości reakcji. Bufory do polimeraz
+# korygujących są zwykle 5×, a do Taq 10×, więc ta sama "1× końcowe" to raz 1/5, a raz 1/10
+# objętości. Różnią się też zalecane stężenie starterów i ilość enzymu. Liczby pochodzą
+# z protokołów producenta (patrz POLIMERAZY$...$zrodlo) i tam da się je sprawdzić.
+#
+# mg_docelowe: stężenie Mg2+, jakiego chcesz w reakcji (to samo, którym liczymy Tm). Bufor 1×
+# już trochę magnezu zawiera, więc w tabeli pokazujemy tylko DODATEK ponad to, co jest w buforze.
+# Dzięki temu wiersz MgCl2 nie jest już zagadkowym zerem: zero znaczy "bufor wystarcza".
+domyslne_skladniki <- function(polimeraza = "taq", mg_docelowe = NULL) {
+  if (!polimeraza %in% names(POLIMERAZY)) stop(tlumacz("blad_polimeraza", polimeraza))
+  p <- POLIMERAZY[[polimeraza]]
+  mg_dod <- if (is.null(mg_docelowe) || !is.finite(mg_docelowe)) 0
+            else max(0, mg_docelowe - p$mg_w_buforze)
+  data.frame(
+    nazwa      = vapply(c("skl_bufor", "skl_dntp", "skl_starter_f", "skl_starter_r", "skl_mgcl2",
+                          "skl_polimeraza", "skl_matryca"), tlumacz, ""),
+    tryb       = c("stezenie", "stezenie", "stezenie", "stezenie", "stezenie", "stezenie", "ilosc"),
+    wyjsciowe  = c(p$bufor_x, 10, 10, 10, 25, p$enzym_stez, 25),
+    jedn_wyj   = c("×", "mM", "µM", "µM", "mM", "U/µl", "ng/µl"),
+    koncowe    = c(1, 0.2, p$starter_uM, p$starter_uM, mg_dod, p$enzym_u_na_ul, 50),
+    jedn_konc  = c("×", "mM", "µM", "µM", "mM", "U/µl", "ng"),
+    # matrycę zwykle dodaje się osobno do każdej probówki, nie do wspólnej mieszaniny
+    osobno     = c(FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, TRUE),
+    stringsAsFactors = FALSE)
+}
 
 # Objętości na jedną reakcję i na całą mieszaninę.
 # zapas_proc: nadmiar na straty przy pipetowaniu (zwykle 5–10%).
@@ -70,11 +83,21 @@ mieszanina <- function(skladniki = domyslne_skladniki(), v_reakcji = 25, n_reakc
 
 # Typy polimeraz: temperatura denaturacji i szybkość wydłużania (sekundy na 1000 pz).
 # Wartości orientacyjne — producenci podają własne.
+# Wszystkie liczby pochodzą z protokołu producenta podanego w polu `zrodlo`, żeby dało się je
+# sprawdzić u źródła. Inne zestawy mają inne wartości — aplikacja o tym mówi pod tabelą.
 POLIMERAZY <- list(
-  taq = list(nazwa_klucz = "pol_taq", denat = 95, wst_denat_s = 180, denat_s = 30,
-             przyl_s = 30, s_na_kb = 60, koncowe_s = 300),
-  korekta = list(nazwa_klucz = "pol_korekta", denat = 98, wst_denat_s = 30, denat_s = 10,
-                 przyl_s = 20, s_na_kb = 30, koncowe_s = 300)
+  taq = list(nazwa_klucz = "pol_taq", zrodlo = "NEB M0273",
+             denat = 95, wst_denat_s = 30, denat_s = 30,
+             przyl_s = 30, s_na_kb = 60, wydl_temp = 68,
+             koncowe_s = 300, koncowe_temp = 68,
+             bufor_x = 10, mg_w_buforze = 1.5, starter_uM = 0.2,
+             enzym_stez = 5, enzym_u_na_ul = 0.025),   # 1,25 U na 50 µl
+  korekta = list(nazwa_klucz = "pol_korekta", zrodlo = "NEB M0491",
+                 denat = 98, wst_denat_s = 30, denat_s = 10,
+                 przyl_s = 20, s_na_kb = 30, wydl_temp = 72,
+                 koncowe_s = 120, koncowe_temp = 72,
+                 bufor_x = 5, mg_w_buforze = 2.0, starter_uM = 0.5,
+                 enzym_stez = 2, enzym_u_na_ul = 0.02)  # 1 U na 50 µl
 )
 
 sekundy_mmss <- function(s) {
@@ -96,7 +119,7 @@ program_cykli <- function(ta, produkt_pz, polimeraza = "taq", cykli = 35) {
   data.frame(
     etap = vapply(c("etap_wst_denaturacja", "etap_denaturacja", "etap_przylaczanie",
                     "etap_wydluzanie", "etap_koncowe", "etap_przechowywanie"), tlumacz, ""),
-    temperatura = c(p$denat, p$denat, round(ta, 1), 72, 72, 4),
+    temperatura = c(p$denat, p$denat, round(ta, 1), p$wydl_temp, p$koncowe_temp, 4),
     czas = c(sekundy_mmss(p$wst_denat_s), sekundy_mmss(p$denat_s), sekundy_mmss(p$przyl_s),
              sekundy_mmss(wydl), sekundy_mmss(p$koncowe_s), "∞"),
     cykle = c("1×", rep(paste0(cykli, "×"), 3), "1×", "—"),

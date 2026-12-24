@@ -897,38 +897,51 @@ server <- function(input, output, session) {
   })
 
   output$csv <- downloadHandler("wyniki.csv",
-    function(plik) write.csv(wynik()$w, plik, row.names = FALSE))
+    function(plik) zapisz_csv(wynik()$w, plik))
 
   output$zamowienie <- downloadHandler(
     filename = function() sprintf("startery_para%d.csv", min(sel(), nrow(wynik()$w))),
     content = function(plik) {
       r <- wynik(); i <- min(sel(), nrow(r$w)); x <- r$w[i, ]
       pelne <- c(x$forward_pelny, x$reverse_pelny)
-      write.csv(data.frame(nazwa = sprintf("Para%d_%s", i, c("F", "R")), sekwencja_5_3 = pelne,
-                           dlugosc_nt = nchar(pelne), tm_czesci_przyl_C = c(x$tm_f, x$tm_r)),
-                plik, row.names = FALSE)
+      # Firmy syntezujące pytają o skalę i oczyszczanie, więc plik niesie je od razu.
+      # Dla zwykłego PCR wystarczy najmniejsza skala i odsolenie; dla sond czy klonowania
+      # trzeba to zmienić ręcznie, i dlatego są to kolumny, a nie liczby ukryte w kodzie.
+      zapisz_csv(setNames(data.frame(
+        sprintf("Para%d_%s", i, c("F", "R")), pelne, nchar(pelne), c(x$tm_f, x$tm_r),
+        rep("25 nmol", 2), rep(tlumacz("ui_odsolenie"), 2), stringsAsFactors = FALSE),
+        vapply(c("csv_nazwa", "csv_sekwencja", "csv_dlugosc_nt", "csv_tm",
+                 "csv_skala", "csv_oczyszczanie"), tlumacz, "", USE.NAMES = FALSE)),
+        plik, naglowki = FALSE)
     })
 
   # --- kalkulator mieszaniny i cykli
-  SK <- domyslne_skladniki()
+  # Skład zależy od wybranej polimerazy (bufor 5× albo 10×, inne stężenie starterów i enzymu)
+  # oraz od tego, ile Mg2+ ma być w reakcji. Zmiana polimerazy przestawia pola na nowe
+  # wartości domyślne - to celowe, bo to jest inny protokół, a nie inna liczba w tym samym.
+  SK <- reactive({
+    pol <- if (is.null(input$polimeraza)) "taq" else input$polimeraza
+    domyslne_skladniki(pol, mg_docelowe = input$mg)
+  })
 
   output$pola_skladnikow <- renderUI({
     J()
-    lapply(seq_len(nrow(SK)), function(i) {
+    sk <- SK()
+    lapply(seq_len(nrow(sk)), function(i) {
       tagList(
-        div(class = "opis", SK$nazwa[i]),
+        div(class = "opis", sk$nazwa[i]),
         div(class = "dwa",
-          numericInput(paste0("sk_wyj_", i), paste(tlumacz("ui_wyjsciowe"), SK$jedn_wyj[i]), SK$wyjsciowe[i]),
+          numericInput(paste0("sk_wyj_", i), paste(tlumacz("ui_wyjsciowe"), sk$jedn_wyj[i]), sk$wyjsciowe[i]),
           numericInput(paste0("sk_kon_", i),
-                       paste(if (SK$tryb[i] == "ilosc") tlumacz("ui_na_reakcje") else tlumacz("ui_koncowe"), SK$jedn_konc[i]),
-                       SK$koncowe[i])))
+                       paste(if (sk$tryb[i] == "ilosc") tlumacz("ui_na_reakcje") else tlumacz("ui_koncowe"), sk$jedn_konc[i]),
+                       sk$koncowe[i])))
     })
   })
 
   kalkulacja <- reactive({
     J()
     tryCatch({
-      sk <- SK
+      sk <- SK()
       for (i in seq_len(nrow(sk))) {
         w <- input[[paste0("sk_wyj_", i)]]; k <- input[[paste0("sk_kon_", i)]]
         if (!is.null(w)) sk$wyjsciowe[i] <- w
@@ -991,6 +1004,15 @@ server <- function(input, output, session) {
           else tlumacz("ui_na_probowke_bez", liczby(m$na_probowke))),
         if (length(m$osobno))
           div(class = "opis", tlumacz("ui_osobno", paste(m$osobno, collapse = ", "))),
+        # Skąd biorą się te liczby i dlaczego wiersz MgCl2 bywa zerem.
+        local({
+          pol <- POLIMERAZY[[if (is.null(input$polimeraza)) "taq" else input$polimeraza]]
+          cel <- input$mg
+          tagList(
+            div(class = "opis", tlumacz("ui_mix_zrodlo", pol$zrodlo, pol$bufor_x, pol$mg_w_buforze)),
+            if (!is.null(cel) && is.finite(cel) && cel < pol$mg_w_buforze)
+              div(class = "uwaga", tlumacz("ui_mix_mg_nizej", cel, pol$mg_w_buforze)))
+        }),
         div(class = "przyciski",
           tags$button(tlumacz("ui_kopiuj_mieszanine"), class = "kopiuj", type = "button", onclick = "kopiuj(this)",
             `data-seq` = paste(c(tlumacz("ui_kopia_mieszaniny",
@@ -1243,12 +1265,13 @@ server <- function(input, output, session) {
   output$panel_csv <- downloadHandler("panel.csv", function(plik) {
     w <- panel_dane()$wybrane
     seqs <- as.vector(rbind(w$forward, w$reverse))
-    write.csv(data.frame(
-      nazwa = paste0(rep(w$gen, each = 2), c("_F", "_R")),
-      sekwencja_5_3 = seqs, dlugosc_nt = nchar(seqs),
-      tm_C = as.vector(rbind(w$tm_f, w$tm_r)),
-      produkt_pz = rep(w$produkt_pz, each = 2),
-      ta_C = rep(w$ta, each = 2)), plik, row.names = FALSE)
+    zapisz_csv(setNames(data.frame(
+      paste0(rep(w$gen, each = 2), c("_F", "_R")), seqs, nchar(seqs),
+      as.vector(rbind(w$tm_f, w$tm_r)), rep(w$produkt_pz, each = 2), rep(w$ta, each = 2),
+      stringsAsFactors = FALSE),
+      vapply(c("csv_nazwa", "csv_sekwencja", "csv_dlugosc_nt", "csv_tm",
+               "csv_produkt", "csv_ta"), tlumacz, "", USE.NAMES = FALSE)),
+      plik, naglowki = FALSE)
   })
 }
 
