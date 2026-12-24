@@ -31,9 +31,6 @@ tlumacz <- function(klucz, ...) {
   if (...length()) sprintf(s, ...) else s
 }
 
-# Nazwy pozycji w listach wyboru: wektor wartości z etykietami w bieżącym języku
-wybor <- function(klucze, wartosci) setNames(wartosci, vapply(klucze, tlumacz, ""))
-
 TEKSTY <- list(
 
   # --- komunikaty silnika (R/primer_design.R) -------------------------------------
