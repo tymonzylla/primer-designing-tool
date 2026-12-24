@@ -124,6 +124,13 @@ ul.powody li{margin:2px 0}
 .por tbody tr{cursor:pointer}.por tbody tr:hover{background:#f3f7f9}
 .por tbody tr.wybrana{background:#e6eef2;font-weight:600}
 .por .seq{font-size:12px}
+/* Na telefonie sekwencje i tak sa nieczytelne, a to one rozpychaja tabele poza ekran.
+   Chowamy te dwie kolumny, dzieki czemu reszta miesci sie w calosci i nic nie trzeba
+   przewijac w bok. Pelne sekwencje sa w karcie pary, ktora otwiera klikniecie wiersza. */
+@media(max-width:700px){
+  .por th,.por td{padding:6px 7px;font-size:12px}
+  .por th.seq,.por td.seq,.por th.bez-tel,.por td.bez-tel{display:none}
+}
 .ograniczenia{margin-top:18px;font-size:12px;color:var(--szary);line-height:1.5}
 .uwaga{margin:6px 0;font-size:14px}
 .blast{margin-top:14px;border-top:1px solid var(--linia);padding-top:12px}
@@ -194,7 +201,25 @@ teksty_dla_skryptu <- function() {
                     collapse = ","), "}")
 }
 
-liczba <- function(id, etykieta, wartosc) numericInput(id, etykieta, wartosc)
+# Podpowiedź przy polu jako dymek przeglądarki (atrybut title). Nie zajmuje miejsca na
+# ekranie, więc formularz zostaje czytelny, a nie ma już pól bez wyjaśnienia.
+PODPOWIEDZI <- c(
+                 prod_min = "pod_prod_min", prod_max = "pod_prod_max", tm_min = "pod_tm_min",
+                 tm_max = "pod_tm_max", tm_opt = "pod_tm_opt", tm_roznica = "pod_tm_roznica",
+                 dl_min = "pod_dl_min", dl_max = "pod_dl_max", dl_opt = "pod_dl_opt",
+                 ile = "pod_ile", gc_min = "pod_gc_min", gc_max = "pod_gc_max",
+                 panel_rozrzut = "pod_panel_rozrzut", panel_roznica = "pod_panel_roznica", v_reakcji = "pod_v_reakcji",
+                 n_reakcji = "pod_n_reakcji", zapas = "pod_zapas", cykli = "pod_cykli",
+                 pcr_ta = "pod_pcr_ta", pcr_produkt = "pod_pcr_produkt", na = "pod_na",
+                 mg = "pod_mg", dntp = "pod_dntp", oligo = "pod_oligo")
+
+liczba <- function(id, etykieta, wartosc) {
+  pole <- numericInput(id, etykieta, wartosc)
+  klucz <- sub("^panel_(prod_(min|max))$", "\\1", id)        # panel używa tych samych opisów
+  if (klucz %in% names(PODPOWIEDZI))
+    pole <- tagAppendAttributes(pole, title = tlumacz(PODPOWIEDZI[[klucz]]))
+  pole
+}
 
 wybor_enzymu <- function(id, etykieta)
   selectInput(id, etykieta, width = "100%",
@@ -643,8 +668,10 @@ opis_izo <- function(x, pelny = FALSE) {
 # Tm i GC obu starterów trzymamy w jednej kolumnie ("60.0 / 59.8"). Osobne kolumny rozpychały
 # tabelę poza kartę, a różnicę Tm i tak pokazuje osobna kolumna ΔTm.
 tabela_porownawcza <- function(w, zl = integer(0)) {
-  kolumna <- function(etykieta, tresc, sortuj_po = tresc, seq = FALSE)
-    list(etykieta = etykieta, tresc = tresc, sortuj_po = sortuj_po, seq = seq)
+  # tel = FALSE: kolumna znika na telefonie. Chowamy to, co da się odczytać skądinąd
+  # (ΔTm z dwóch Tm obok) albo co jest liczbą pomocniczą, a nie wynikiem.
+  kolumna <- function(etykieta, tresc, sortuj_po = tresc, seq = FALSE, tel = TRUE)
+    list(etykieta = etykieta, tresc = tresc, sortuj_po = sortuj_po, seq = seq, tel = tel)
   kol <- list(
     kolumna(tlumacz("ui_kol_para"), function(x, i) i),
     kolumna(tlumacz("ui_produkt_kol"), function(x, i) x$produkt_calk),
@@ -652,7 +679,7 @@ tabela_porownawcza <- function(w, zl = integer(0)) {
     kolumna("Reverse", function(x, i) x$reverse_pelny, seq = TRUE),
     kolumna(tlumacz("ui_kol_tm_fr"), function(x, i) sprintf("%.1f / %.1f", x$tm_f, x$tm_r),
             function(x, i) x$tm_f),
-    kolumna("ΔTm", function(x, i) round(abs(x$tm_f - x$tm_r), 1)),
+    kolumna("ΔTm", function(x, i) round(abs(x$tm_f - x$tm_r), 1), tel = FALSE),
     kolumna(tlumacz("ui_kol_gc_fr"), function(x, i) sprintf("%.0f / %.0f", x$gc_f, x$gc_r),
             function(x, i) x$gc_f),
     kolumna("Ta", function(x, i) x$ta))
@@ -668,13 +695,16 @@ tabela_porownawcza <- function(w, zl = integer(0)) {
   if (!is.null(w$uboczne)) kol <- c(kol, list(kolumna(tlumacz("ui_kol_uboczne"), function(x, i) x$uboczne)))
   # Ocena na końcu, bo to liczba pomocnicza: mówi, czemu lista jest w tej kolejności.
   kol <- c(kol, list(kolumna(tlumacz("ui_kol_ocena"), function(x, i) sprintf("%.1f", x$kara),
-                             function(x, i) x$kara)))
-  naglowek <- tags$tr(lapply(kol, function(k) tags$th(k$etykieta, onclick = "sortuj(this)")))
+                             function(x, i) x$kara, tel = FALSE)))
+  naglowek <- tags$tr(lapply(kol, function(k)
+    tags$th(k$etykieta, onclick = "sortuj(this)",
+            class = paste(c(if (k$seq) "seq", if (!k$tel) "bez-tel"), collapse = " "))))
   wiersze <- lapply(seq_len(nrow(w)), function(i) {
     x <- w[i, ]
     tags$tr(`data-para` = i, class = if (i == 1) "wybrana" else NULL, onclick = sprintf("wybierz(%d)", i),
       lapply(kol, function(k)
-        tags$td(`data-v` = as.character(k$sortuj_po(x, i)), class = if (k$seq) "seq" else NULL,
+        tags$td(`data-v` = as.character(k$sortuj_po(x, i)),
+                class = paste(c(if (k$seq) "seq", if (!k$tel) "bez-tel"), collapse = " "),
                 as.character(k$tresc(x, i)))))
   })
   tagList(

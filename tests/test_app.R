@@ -65,3 +65,16 @@ for (guzik in c("start", "sprawdz", "panel_start"))
 stopifnot(grepl("observeEvent(input$zastosowanie", zrodlo, fixed = TRUE),
           grepl("}, ignoreInit = TRUE)", zrodlo, fixed = TRUE))
 cat("Testy adresu z ustawieniami OK\n")
+
+# --- każde pole liczbowe ma podpowiedź -----------------------------------------------------
+# Pola zaawansowane bez wyjaśnienia są bezużyteczne dla kogoś, kto nie zna się na rzeczy,
+# a przy dokładaniu nowego pola łatwo o podpowiedzi zapomnieć. Stąd ten test.
+uzyte_pola <- unique(sub('"$', "", sub('^liczba\\("', "",
+  regmatches(zrodlo, gregexpr('liczba\\("[a-z_0-9]+"', zrodlo))[[1]])))
+bez_podpowiedzi <- setdiff(sub("^panel_(prod_(min|max))$", "\\1", uzyte_pola), names(PODPOWIEDZI))
+if (length(bez_podpowiedzi))
+  stop("Pola liczbowe bez podpowiedzi: ", paste(bez_podpowiedzi, collapse = ", "))
+stopifnot(length(uzyte_pola) >= 20)
+# Podpowiedź musi być zdaniem, a nie powtórzeniem etykiety
+for (k in PODPOWIEDZI) stopifnot(nchar(tlumacz(k)) > 30)
+cat("Testy podpowiedzi przy polach OK\n")
