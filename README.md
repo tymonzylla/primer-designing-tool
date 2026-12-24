@@ -2,6 +2,8 @@
 
 [![Testy](https://github.com/tymonzylla/primer-designing-tool/actions/workflows/testy.yml/badge.svg)](https://github.com/tymonzylla/primer-designing-tool/actions/workflows/testy.yml)
 
+*English: the app is bilingual — add `?lang=en` to the address, or use the PL / EN switch in the top left corner.*
+
 Projektowanie starterów PCR w R (base R + Shiny do aplikacji).
 
 ## Aplikacja (v0.7)
@@ -15,6 +17,7 @@ Projektowanie starterów PCR w R (base R + Shiny do aplikacji).
 - zakładka „Sprawdź własne": Tm, GC, spinki, dimery i miejsca przyłączenia w matrycy,
 - eksony (v0.5): granice eksonów z adnotacji rekordu NCBI (albo wpisane ręcznie), tryby „granica eksonów między starterami" (omija gDNA) i „starter obejmuje granicę eksonów" (min. 7 zasad po stronie 5′ i 4 po stronie 3′), zaznaczenie granic na mapce i w widoku sekwencji,
 - kalkulator mieszaniny reakcyjnej i programu cykli (v0.7): objętości składników na reakcję i na wspólną mieszaninę z zapasem, czas wydłużania liczony z długości produktu, Ta i produkt brane z wybranej pary,
+- dwa języki (v0.9): cały interfejs i komunikaty po polsku i po angielsku, przełącznik PL / EN w rogu (adres `?lang=en`),
 - rysunki sklejeń (v0.8): pokazuje, w którym miejscu starter zwija się w spinkę albo skleja z drugim starterem, zamiast samego ostrzeżenia,
 - wyjaśnianie braku wyników (v0.7): gdy nie ma żadnej pary, aplikacja pokazuje, na którym warunku odpadli kandydaci, i podpowiada, co poluzować,
 - układ dopasowany do telefonu (v0.7): panel, mapka, tabele i widok sekwencji mieszczą się na wąskim ekranie,
@@ -36,10 +39,18 @@ Projektowanie starterów PCR w R (base R + Shiny do aplikacji).
     Rscript tests/test_pcr.R             # kalkulator mieszaniny i cykli
     Rscript tests/test_diagnostyka.R     # wyjaśnianie, dlaczego nie znaleziono par
     Rscript tests/test_dimery.R          # rysunki dimerów i spinek
+    Rscript tests/test_teksty.R          # kompletność i spójność słownika
     Rscript tests/test_ncbi_na_zywo.R    # sprawdza prawdziwy NCBI, wymaga internetu
 
 Zestawy offline uruchamiają się automatycznie na GitHubie przy każdej zmianie na `main`
 i przy każdym pull requeście (zakładka Actions). Test na żywym NCBI uruchamiamy ręcznie.
+
+## Dodawanie tekstów
+
+Każdy tekst widoczny dla użytkownika siedzi w `R/teksty.R` i ma od razu obie wersje językowe.
+Nowy tekst dodaje się jako jeden wpis (`pl` i `en`) i wywołuje przez `tlumacz("klucz")`.
+Test `tests/test_teksty.R` pilnuje, żeby żaden klucz nie został bez tłumaczenia
+i żeby wstawki `%s` / `%d` zgadzały się w obu wersjach.
 
 ## Ograniczenia
 - Specyficzność sprawdzana tylko w podanej bazie (to nie BLAST na całym genomie).

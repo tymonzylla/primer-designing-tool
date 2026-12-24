@@ -1,11 +1,14 @@
 # Silnik do projektowania starterów PCR (tylko base R).
 
+# Teksty w obu językach; moduł działa też uruchomiony samodzielnie w testach.
+if (!exists("tlumacz")) source("R/teksty.R")
+
 czysc_sekwencje <- function(x) {
   x <- x[!grepl("^\\s*>", x)]                        # usuń nagłówki FASTA
   s <- toupper(gsub("[^A-Za-z]", "", paste(x, collapse = "")))
   s <- chartr("U", "T", s)
-  if (!nzchar(s)) stop("Pusta sekwencja.")
-  if (grepl("[^ACGTRYSWKMBDHVN]", s)) stop("Sekwencja zawiera niedozwolone znaki.")
+  if (!nzchar(s)) stop(tlumacz("blad_pusta_sekwencja"))
+  if (grepl("[^ACGTRYSWKMBDHVN]", s)) stop(tlumacz("blad_znaki_sekwencji"))
   s
 }
 
@@ -20,7 +23,7 @@ wczytaj_sekwencje <- function(wejscie) {
   } else {
     linie <- strsplit(wejscie, "\n")[[1]]
   }
-  if (sum(grepl("^>", linie)) > 1) stop("Podaj tylko jedną sekwencję.")
+  if (sum(grepl("^>", linie)) > 1) stop(tlumacz("blad_jedna_sekwencja"))
   czysc_sekwencje(linie)
 }
 
@@ -119,7 +122,7 @@ kandydaci <- function(szablon, strona, p) {
     w <- czysc_sekwencje(wlasny)
     cel <- if (strona == "F") w else revcomp(w)
     poz <- gregexpr(cel, szablon, fixed = TRUE)[[1]]
-    if (poz[1] == -1) stop("Własny starter ", strona, " nie pasuje do szablonu.")
+    if (poz[1] == -1) stop(tlumacz("blad_wlasny_nie_pasuje", strona))
     d <- ocen_startery(rep(w, length(poz)), as.integer(poz), as.integer(poz) + nchar(w) - 1L, p)
     d$kara <- kara(d, p)
     return(d)
@@ -129,7 +132,7 @@ kandydaci <- function(szablon, strona, p) {
   do <- if (is.null(zakres)) n else min(n, zakres[2])
   s <- unlist(lapply(p$dl_min:p$dl_max, function(L) if (do - L + 1 >= od) od:(do - L + 1)))
   k <- unlist(lapply(p$dl_min:p$dl_max, function(L) if (do - L + 1 >= od) (od:(do - L + 1)) + L - 1))
-  if (!length(s)) stop("Zakres startera ", strona, " jest za krótki.")
+  if (!length(s)) stop(tlumacz("blad_zakres_za_krotki", strona))
   seqs <- substring(szablon, s, k)
   if (strona == "R") seqs <- revcomp(seqs)
 
@@ -200,18 +203,18 @@ przygotuj_izoformy <- function(izoformy) {
 zaprojektuj_startery <- function(wejscie, ...) {
   p <- modifyList(domyslne(), list(...), keep.null = TRUE)
   zle <- setdiff(names(p), names(domyslne()))
-  if (length(zle)) stop("Nieznany parametr: ", paste(zle, collapse = ", "))
+  if (length(zle)) stop(tlumacz("blad_nieznany_parametr", paste(zle, collapse = ", ")))
   szablon <- wczytaj_sekwencje(wejscie)
 
-  if (!p$exon_tryb %in% c("brak", "miedzy", "na_zlaczu")) stop("Nieznany tryb eksonów: ", p$exon_tryb)
-  if (!p$izo_tryb %in% c("brak", "wszystkie")) stop("Nieznany tryb izoform: ", p$izo_tryb)
+  if (!p$exon_tryb %in% c("brak", "miedzy", "na_zlaczu")) stop(tlumacz("blad_tryb_eksonow", p$exon_tryb))
+  if (!p$izo_tryb %in% c("brak", "wszystkie")) stop(tlumacz("blad_tryb_izoform", p$izo_tryb))
   Z <- sort(unique(as.integer(p$zlacza)))
-  if (any(Z < 1L | Z >= nchar(szablon))) stop("Granica eksonów musi leżeć w zakresie 1 do ", nchar(szablon) - 1, ".")
+  if (any(Z < 1L | Z >= nchar(szablon))) stop(tlumacz("blad_granica_zakres", nchar(szablon) - 1L))
   if (p$exon_tryb != "brak" && !length(Z))
-    stop("Ograniczenie eksonów wymaga granic eksonów (z adnotacji NCBI albo wpisanych ręcznie).")
+    stop(tlumacz("blad_brak_granic"))
   izo <- przygotuj_izoformy(p$izoformy)
   tryb_izo <- p$izo_tryb == "wszystkie"
-  if (tryb_izo && length(izo) < 1) stop("Tryb izoform wymaga sekwencji izoform.")
+  if (tryb_izo && length(izo) < 1) stop(tlumacz("blad_brak_izoform"))
 
   f <- kandydaci(szablon, "F", p)
   r <- kandydaci(szablon, "R", p)
@@ -220,9 +223,8 @@ zaprojektuj_startery <- function(wejscie, ...) {
                par_po_pojedynczych = 0L, par_po_izoformach = if (identical(p$izo_tryb, "wszystkie")) 0L else NA_integer_,
                par_po_strukturach = 0L, tryb_izo = identical(p$izo_tryb, "wszystkie"))
   pusto <- function(tekst) { message(tekst); d <- data.frame(); attr(d, "diagnostyka") <- diag; d }
-  if (!nrow(f) || !nrow(r)) return(pusto(sprintf(
-    "Brak pojedynczych starterów spełniających kryteria (%s).",
-    paste(c(if (!nrow(f)) "forward", if (!nrow(r)) "reverse"), collapse = " i "))))
+  if (!nrow(f) || !nrow(r)) return(pusto(tlumacz("brak_pojedynczych",
+    paste(c(if (!nrow(f)) tlumacz("slowo_forward"), if (!nrow(r)) tlumacz("slowo_reverse")), collapse = tlumacz("slowo_i")))))
 
   # Tryb "wszystkie izoformy": starter musi występować (dokładnie) w każdej izoformie.
   # Wynik sprawdzenia pamiętamy dla każdej sekwencji, bo te same startery wracają w wielu parach.
@@ -240,7 +242,7 @@ zaprojektuj_startery <- function(wejscie, ...) {
     r <- r[vapply(r$seq, w_izo, TRUE, "R", USE.NAMES = FALSE), ]
     diag$F_w_izoformach <- nrow(f); diag$R_w_izoformach <- nrow(r)
     if (!nrow(f) || !nrow(r))
-      return(pusto("Żaden starter nie leży w odcinku wspólnym dla wszystkich izoform."))
+      return(pusto(tlumacz("brak_wspolnego_odcinka")))
   }
 
   # Wszystkie pary o poprawnej długości produktu i zbliżonych Tm
@@ -273,9 +275,9 @@ zaprojektuj_startery <- function(wejscie, ...) {
   pary <- do.call(rbind, pary)
   diag$par_po_dlugosci <- licz$dlugosc; diag$par_po_tm <- licz$tm; diag$par_po_eksonach <- licz$eksony
   if (is.null(pary)) return(pusto(
-    if (licz$dlugosc == 0) "Żadna para nie mieści się w podanej długości produktu."
-    else if (licz$tm == 0) "Pary mieszczą się w długości produktu, ale różnica Tm jest za duża."
-    else "Żadna para nie spełnia warunku granic eksonów."))
+    if (licz$dlugosc == 0) tlumacz("brak_dlugosc")
+    else if (licz$tm == 0) tlumacz("brak_roznica_tm")
+    else tlumacz("brak_eksony")))
   pary <- pary[order(pary[, "wynik"]), , drop = FALSE]
 
   # Od najlepszej pary: sprawdź struktury drugorzędowe i pomiń prawie identyczne pary
@@ -308,8 +310,8 @@ zaprojektuj_startery <- function(wejscie, ...) {
   }
   diag$par_po_strukturach <- length(wybrane)
   if (!length(wybrane)) return(pusto(
-    if (tryb_izo && isTRUE(diag$par_po_izoformach == 0)) "Żadna para nie daje produktu we wszystkich izoformach."
-    else "Wszystkie pary odpadły na dimerach lub spinkach."))
+    if (tryb_izo && isTRUE(diag$par_po_izoformach == 0)) tlumacz("brak_izoformy")
+    else tlumacz("brak_struktury")))
   w <- do.call(rbind, wybrane)
   if (!is.null(izo)) w <- dodaj_izoformy(w, izo)
   attr(w, "diagnostyka") <- diag

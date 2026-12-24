@@ -14,23 +14,15 @@ BLAST_ODSTEP_S <- 60      # minimalny odstęp między pytaniami o ten sam RID
 
 # Bazy od najszybszej do najwolniejszej. refseq_select_rna ma jeden transkrypt na gen,
 # więc wystarcza do pytania "czy startery trafiają w inny gen" i wraca najszybciej.
-BLAST_BAZY <- c(
-  refseq_select_rna = "RefSeq Select RNA — jeden transkrypt na gen (najszybsze)",
-  refseq_rna        = "RefSeq RNA — wszystkie transkrypty",
-  nt                = "nt — pełna baza nukleotydowa (najwolniejsze)"
-)
+BLAST_BAZY_KLUCZE <- c(refseq_select_rna = "blast_baza_select", refseq_rna = "blast_baza_rna", nt = "blast_baza_nt")
+blast_bazy <- function() setNames(vapply(BLAST_BAZY_KLUCZE, tlumacz, ""), names(BLAST_BAZY_KLUCZE))
 
 # Najczęstsze organizmy; wartość to identyfikator taksonomiczny NCBI
-BLAST_ORGANIZMY <- c(
-  "9606"  = "człowiek (Homo sapiens)",
-  "10090" = "mysz (Mus musculus)",
-  "10116" = "szczur (Rattus norvegicus)",
-  "7227"  = "muszka owocowa (Drosophila melanogaster)",
-  "6239"  = "nicień (Caenorhabditis elegans)",
-  "4932"  = "drożdże (Saccharomyces cerevisiae)",
-  "562"   = "E. coli",
-  "3702"  = "rzodkiewnik (Arabidopsis thaliana)"
-)
+BLAST_ORGANIZMY_KLUCZE <- c("9606" = "org_czlowiek", "10090" = "org_mysz", "10116" = "org_szczur",
+  "7227" = "org_muszka", "6239" = "org_nicien", "4932" = "org_drozdze", "562" = "org_ecoli",
+  "3702" = "org_rzodkiewnik")
+blast_organizmy <- function()
+  setNames(vapply(BLAST_ORGANIZMY_KLUCZE, tlumacz, ""), names(BLAST_ORGANIZMY_KLUCZE))
 
 # Jedyne miejsce łączące się z siecią (testy podmieniają tę funkcję)
 blast_pobierz <- function(adres, limit_s = 90) {
@@ -53,7 +45,7 @@ param <- function(...) {
 # Zwraca listę: rid (identyfikator) i rtoe (szacowany czas w sekundach — bywa mocno zawyżony).
 blast_wyslij <- function(forward, reverse, baza = "refseq_select_rna", taxid = "9606",
                          email = "", max_trafien = 100) {
-  if (!baza %in% names(BLAST_BAZY)) stop("Nieznana baza BLAST: ", baza)
+  if (!baza %in% names(BLAST_BAZY_KLUCZE)) stop(tlumacz("blad_baza_blast", baza))
   zapytanie <- paste0(">F\n", forward, "\n>R\n", reverse, "\n")
   adres <- paste0(BLAST_URL, "?", param(
     CMD = "Put", PROGRAM = "blastn", TASK = "blastn-short", DATABASE = baza,
@@ -68,7 +60,7 @@ blast_wyslij <- function(forward, reverse, baza = "refseq_select_rna", taxid = "
   rid <- sub(".*RID = ([A-Za-z0-9_-]+).*", "\\1", odp)
   if (!grepl("RID = ", odp, fixed = TRUE) || !nzchar(rid) || identical(rid, odp)) {
     kom <- regmatches(odp, regexpr("Message ID#[0-9]+[^<\n]*", odp))
-    stop("NCBI nie przyjęło zapytania BLAST", if (length(kom)) paste0(": ", kom) else ".")
+    stop(tlumacz("blad_blast_odmowa", if (length(kom)) paste0(": ", kom) else "."))
   }
   rtoe <- suppressWarnings(as.integer(sub(".*RTOE = ([0-9]+).*", "\\1", odp)))
   list(rid = rid, rtoe = if (is.na(rtoe)) NA_integer_ else rtoe)
@@ -177,9 +169,8 @@ odsiej_zamierzony <- function(w, akcesja_matrycy = NA_character_, produkt_pz = N
 
 # Krótkie podsumowanie dla interfejsu
 podsumuj_blast <- function(w) {
-  if (!nrow(w)) return("Brak produktów ubocznych w przeszukanej bazie.")
-  ile <- nrow(w)
+  if (!nrow(w)) return(tlumacz("blast_brak_ubocznych"))
   gdzie <- unique(w$sekwencja)
-  sprintf("Produkty uboczne: %d, w %d %s. Najkrótszy %d pz.", ile, length(gdzie),
-          if (length(gdzie) == 1) "sekwencji" else "sekwencjach", min(w$produkt_pz))
+  tlumacz("blast_sa_uboczne", nrow(w), length(gdzie),
+     tlumacz(if (length(gdzie) == 1) "slowo_sekwencji_1" else "slowo_sekwencji_n"), min(w$produkt_pz))
 }

@@ -18,7 +18,7 @@ pozycje_miejsca <- function(seq, motyw) {
 # Ogon 5' = dodatkowe zasady ("klamra") + miejsce enzymu. Zwraca napis ACGT (może być pusty).
 zbuduj_ogon <- function(enzym = "", klamra = "") {
   k <- toupper(gsub("[^A-Za-z]", "", klamra))
-  if (grepl("[^ACGT]", k)) stop("Dodatkowe zasady ogona mogą zawierać tylko A, C, G, T.")
+  if (grepl("[^ACGT]", k)) stop(tlumacz("blad_ogon_znaki"))
   miejsce <- if (length(enzym) == 1 && enzym %in% names(ENZYMY)) ENZYMY[[enzym]] else ""
   paste0(k, miejsce)
 }
@@ -101,9 +101,9 @@ zel_svg <- function(bp, drabina = c(100, 200, 300, 500, 750, 1000, 1500, 2000, 3
 czysc_starter <- function(x, nazwa) {
   s <- toupper(gsub("[^A-Za-z]", "", x))
   s <- chartr("U", "T", s)
-  if (nchar(s) < 10) stop("Starter ", nazwa, " jest za krótki (min. 10 nt).")
-  if (nchar(s) > 80) stop("Starter ", nazwa, " jest za długi (maks. 80 nt).")
-  if (grepl("[^ACGT]", s)) stop("Starter ", nazwa, " może zawierać tylko A, C, G, T.")
+  if (nchar(s) < 10) stop(tlumacz("blad_starter_krotki", nazwa))
+  if (nchar(s) > 80) stop(tlumacz("blad_starter_dlugi", nazwa))
+  if (grepl("[^ACGT]", s)) stop(tlumacz("blad_starter_znaki", nazwa))
   s
 }
 

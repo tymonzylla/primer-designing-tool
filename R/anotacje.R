@@ -43,7 +43,7 @@ parsuj_rekord_gb <- function(linie) {
   linie <- sub("\r$", "", linie)
   i_cechy <- which(startsWith(linie, "FEATURES"))[1]
   i_orig <- which(startsWith(linie, "ORIGIN"))[1]
-  if (is.na(i_orig)) stop("Rekord GenBank nie zawiera sekwencji.")
+  if (is.na(i_orig)) stop(tlumacz("blad_genbank_bez_sekwencji"))
   seq <- czysc_sekwencje(linie[(i_orig + 1):length(linie)][!startsWith(linie[(i_orig + 1):length(linie)], "//")])
 
   pole <- function(klucz) {
@@ -135,9 +135,9 @@ parsuj_gb <- function(linie) {
 wczytaj_transkrypt <- function(wejscie) {
   if (!file.exists(wejscie) && grepl(RE_ACCESSION, wejscie)) {
     if (grepl(RE_GENOMOWE, toupper(wejscie)))
-      stop("Podaj accession transkryptu (np. NM_002046), a nie całego chromosomu lub genomu.")
+      stop(tlumacz("blad_genom"))
     rek <- parsuj_gb(pobierz_tekst(url_gb(toupper(wejscie))))
-    if (!length(rek)) stop("NCBI nie zwróciło rekordu dla ", wejscie, ". Sprawdź numer accession.")
+    if (!length(rek)) stop(tlumacz("blad_brak_rekordu", wejscie))
     return(rek[[1]])
   }
   list(nazwa = NA_character_, opis = "", gene = NA_character_, geneid = NA_character_,

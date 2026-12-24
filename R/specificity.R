@@ -10,7 +10,7 @@ wczytaj_baze <- function(wejscie) {
     linie <- readLines(url, warn = FALSE)
   }
   linie <- linie[nzchar(trimws(linie))]
-  if (!length(linie) || !startsWith(linie[1], ">")) stop("Baza musi być w formacie FASTA.")
+  if (!length(linie) || !startsWith(linie[1], ">")) stop(tlumacz("blad_baza_fasta"))
   grupa <- cumsum(startsWith(linie, ">"))
   baza <- vapply(split(linie, grupa), czysc_sekwencje, "")
   names(baza) <- sub("^>\\s*(\\S+).*", "\\1", linie[startsWith(linie, ">")])

@@ -2,7 +2,7 @@
 # Serwery często mają język bez UTF-8, wtedy polskie znaki wyświetlają się jako <U+017A>. Wymuszamy UTF-8.
 # UWAGA: nie używaj polskich liter w NAZWACH argumentów (c("Zażółć" = 1)), bo przy takim języku się psują;
 # etykiety zapisuj jako wartości: setNames(c("a", "b"), c("Zażółć", "Gęślą")).
-# UWAGA 2: nie mieszaj w jednym napisie polskich liter z zapisem \uXXXX ("reakcję (\u00b5l)").
+# UWAGA 2: nie mieszaj w jednym napisie polskich liter z zapisem \uXXXX ("reakcję (µl)").
 # R przy takim mieszaniu przelicza napis na kodowanie systemu już na etapie wczytywania pliku
 # i polskie litery się psują. Znaki specjalne wpisuj wprost: µ, °, ×, ∞.
 if (!isTRUE(l10n_info()[["UTF-8"]])) {
@@ -10,6 +10,7 @@ if (!isTRUE(l10n_info()[["UTF-8"]])) {
     if (nzchar(suppressWarnings(Sys.setlocale("LC_ALL", loc)))) break
 }
 library(shiny)
+source("R/teksty.R")
 source("R/primer_design.R")
 source("R/specificity.R")
 source("R/narzedzia.R")
@@ -97,6 +98,9 @@ summary{display:list-item;cursor:pointer;margin:8px 0 14px;font-weight:600}
 .blast{margin-top:14px;border-top:1px solid var(--linia);padding-top:12px}
 .blast-czeka{background:#fff8e8;border:1px solid #f0d9a8;border-radius:6px;padding:10px;font-size:13px;margin-top:8px}
 .rid{font-family:'IBM Plex Mono',monospace;font-weight:600}
+.jezyki{float:right;font-size:12px;margin-top:4px}
+.jezyki a{color:var(--szary);text-decoration:none;padding:2px 5px;border-radius:4px}
+.jezyki a.wybrany{background:var(--tusz);color:#fff}
 .rysunek{font-family:'IBM Plex Mono',monospace;font-size:13px;line-height:1.35;white-space:pre;overflow-x:auto;
   background:#f7fafb;border:1px solid var(--linia);border-radius:6px;padding:10px;margin:8px 0}
 "
@@ -129,124 +133,130 @@ wybor_enzymu <- function(id, etykieta)
   selectInput(id, etykieta, width = "100%",
               choices = c("brak" = "", setNames(names(ENZYMY), sprintf("%s (%s)", names(ENZYMY), ENZYMY))))
 
-ui <- fluidPage(
+# Język bierzemy z adresu (?lang=en), bo dzięki temu przełącza się cała strona,
+# także te elementy, które Shiny buduje raz przy wejściu.
+ui <- function(request) {
+  jezyk_ustaw(parseQueryString(request$QUERY_STRING)$lang)
+  fluidPage(
   # Shiny sam dodaje <meta name="viewport">, więc tu go nie powtarzamy
-  tags$head(tags$title("Projektant starterów"), tags$style(HTML(styl)), tags$script(HTML(skrypt))),
+  tags$head(tags$title(tlumacz("ui_tytul")), tags$style(HTML(styl)), tags$script(HTML(skrypt))),
   div(class = "uklad",
     div(class = "panel",
-      h1("Projektant starterów"),
+      div(class = "jezyki", lapply(names(JEZYKI), function(j)
+        tags$a(href = paste0("?lang=", j), class = if (j == jezyk()) "wybrany" else NULL,
+               toupper(j)))),
+      h1(tlumacz("ui_tytul")),
       radioButtons("zakladka", NULL, inline = TRUE,
                    choices = setNames(c("projekt", "sprawdz", "mieszanina"),
-                                      c("Projektuj", "Sprawdź własne", "Mieszanina i cykle"))),
+                                      c(tlumacz("ui_zakl_projektuj"), tlumacz("ui_zakl_sprawdz"), tlumacz("ui_zakl_mieszanina")))),
 
       conditionalPanel("input.zakladka == 'projekt'",
-        textAreaInput("wejscie", "Sekwencja, FASTA lub numer accession", rows = 6,
+        textAreaInput("wejscie", tlumacz("ui_wejscie"), rows = 6,
                       width = "100%", placeholder = "np. NM_002046"),
-        actionLink("przyklad", "Wstaw przykład: ludzki gen GAPDH", class = "przyklad"),
-        selectInput("zastosowanie", "Zastosowanie", width = "100%",
+        actionLink("przyklad", tlumacz("ui_przyklad"), class = "przyklad"),
+        selectInput("zastosowanie", tlumacz("ui_zastosowanie"), width = "100%",
                     choices = setNames(c("pcr", "qpcr", "klon"),
-                                       c("PCR standardowy (70–1000 pz)", "qPCR, krótki produkt (70–200 pz)",
-                                         "Klonowanie, dłuższy produkt (100–3000 pz)"))),
+                                       c(tlumacz("ui_pcr_std"), tlumacz("ui_pcr_qpcr"),
+                                         tlumacz("ui_pcr_klon")))),
         tags$details(
-          tags$summary("Ogony 5′ (klonowanie)"),
-          wybor_enzymu("enz_f", "Miejsce enzymu na starterze F"),
-          textInput("klamra_f", "Dodatkowe zasady przed miejscem, F (np. CAGTCA)"),
-          wybor_enzymu("enz_r", "Miejsce enzymu na starterze R"),
-          textInput("klamra_r", "Dodatkowe zasady przed miejscem, R"),
-          selectizeInput("enz_pokaz", "Zaznacz na sekwencji miejsca enzymów", multiple = TRUE,
+          tags$summary(tlumacz("ui_ogony")),
+          wybor_enzymu("enz_f", tlumacz("ui_enz_f")),
+          textInput("klamra_f", tlumacz("ui_klamra_f")),
+          wybor_enzymu("enz_r", tlumacz("ui_enz_r")),
+          textInput("klamra_r", tlumacz("ui_klamra_r")),
+          selectizeInput("enz_pokaz", tlumacz("ui_enz_pokaz"), multiple = TRUE,
                          choices = names(ENZYMY), width = "100%")),
         tags$details(
-          tags$summary("Eksony i izoformy"),
-          selectInput("exon_tryb", "Granice eksonów", width = "100%",
+          tags$summary(tlumacz("ui_eksony_izo")),
+          selectInput("exon_tryb", tlumacz("ui_granice"), width = "100%",
                       choices = setNames(c("brak", "miedzy", "na_zlaczu"),
-                                         c("Bez ograniczeń", "Granica eksonów między starterami (omija gDNA)",
-                                           "Jeden ze starterów obejmuje granicę eksonów"))),
-          textInput("zlacza_reczne", "Granice eksonów ręcznie (opcjonalnie)", width = "100%",
-                    placeholder = "ostatnia zasada eksonu, np. 150, 310"),
-          selectInput("izo_tryb", "Izoformy genu (z NCBI)", width = "100%",
+                                         c(tlumacz("ui_bez_ogr"), tlumacz("ui_exon_miedzy"),
+                                           tlumacz("ui_exon_na_zlaczu")))),
+          textInput("zlacza_reczne", tlumacz("ui_granice_reczne"), width = "100%",
+                    placeholder = tlumacz("ui_granice_ph")),
+          selectInput("izo_tryb", tlumacz("ui_izoformy"), width = "100%",
                       choices = setNames(c("brak", "pokaz", "wszystkie"),
-                                         c("Nie uwzględniaj", "Pokaż, które izoformy daje para",
-                                           "Tylko pary dające produkt w każdej izoformie"))),
-          div(class = "opis", "Adnotacje eksonów i izoform pobieram z rekordu NCBI, więc działają po podaniu numeru accession (np. NM_002046).")),
+                                         c(tlumacz("ui_izo_brak"), tlumacz("ui_izo_pokaz"),
+                                           tlumacz("ui_izo_wszystkie")))),
+          div(class = "opis", tlumacz("ui_izo_opis"))),
         tags$details(
-          tags$summary("Specyficzność"),
-          textInput("baza", "Szybkie sprawdzenie we własnej liście (opcjonalnie)", width = "100%",
-                    placeholder = "accession po przecinku"),
-          div(class = "opis", "Albo pełny BLAST w NCBI, uruchamiany przyciskiem przy wybranej parze:"),
-          selectInput("blast_baza", "Baza BLAST", width = "100%",
-                      choices = setNames(names(BLAST_BAZY), unname(BLAST_BAZY))),
-          selectInput("blast_organizm", "Ogranicz do organizmu", width = "100%",
-                      choices = c(setNames(names(BLAST_ORGANIZMY), unname(BLAST_ORGANIZMY)),
-                                  setNames("", "bez ograniczenia"))),
-          textInput("blast_email", "Twój e-mail (NCBI o to prosi)", width = "100%",
+          tags$summary(tlumacz("ui_specyficznosc")),
+          textInput("baza", tlumacz("ui_baza"), width = "100%",
+                    placeholder = tlumacz("ui_baza_ph")),
+          div(class = "opis", tlumacz("ui_blast_opis1")),
+          selectInput("blast_baza", tlumacz("ui_blast_baza"), width = "100%",
+                      choices = setNames(names(blast_bazy()), unname(blast_bazy()))),
+          selectInput("blast_organizm", tlumacz("ui_blast_organizm"), width = "100%",
+                      choices = c(setNames(names(blast_organizmy()), unname(blast_organizmy())),
+                                  setNames("", tlumacz("ui_blast_bez_org")))),
+          textInput("blast_email", tlumacz("ui_blast_email"), width = "100%",
                     placeholder = "nazwa@example.com"),
-          div(class = "opis",
-              "BLAST uruchamiasz przyciskiem przy wybranej parze. Publiczna kolejka NCBI bywa wolna, ",
-              "więc wynik potrafi przyjść po kilkunastu minutach.")),
+          div(class = "opis", tlumacz("ui_blast_opis2"))),
         tags$details(
-          tags$summary("Parametry zaawansowane"),
+          tags$summary(tlumacz("ui_zaawansowane")),
           div(class = "dwa",
-            liczba("prod_min", "Produkt min (pz)", 70), liczba("prod_max", "Produkt max (pz)", 1000),
+            liczba("prod_min", tlumacz("ui_prod_min"), 70), liczba("prod_max", tlumacz("ui_prod_max"), 1000),
             liczba("tm_min", "Tm min (°C)", 57), liczba("tm_max", "Tm max (°C)", 63),
-            liczba("tm_opt", "Tm optymalna", 60), liczba("tm_roznica", "Maks. różnica Tm", 3),
-            liczba("dl_min", "Długość min", 18), liczba("dl_max", "Długość max", 25),
-            liczba("dl_opt", "Długość optymalna", 20), liczba("ile", "Liczba par", 10),
+            liczba("tm_opt", tlumacz("ui_tm_opt"), 60), liczba("tm_roznica", tlumacz("ui_tm_roznica"), 3),
+            liczba("dl_min", tlumacz("ui_dl_min"), 18), liczba("dl_max", tlumacz("ui_dl_max"), 25),
+            liczba("dl_opt", tlumacz("ui_dl_opt"), 20), liczba("ile", tlumacz("ui_ile"), 10),
             liczba("gc_min", "GC min (%)", 40), liczba("gc_max", "GC max (%)", 60),
-            textInput("zakres_f", "Zakres F (od-do)"), textInput("zakres_r", "Zakres R (od-do)")),
-          textInput("wlasny_f", "Własny starter F (5'→3')", width = "100%"),
-          textInput("wlasny_r", "Własny starter R (5'→3')", width = "100%"),
-          checkboxInput("preferuj_3", "Preferuj okolice końca 3'"))),
+            textInput("zakres_f", tlumacz("ui_zakres_f")), textInput("zakres_r", tlumacz("ui_zakres_r"))),
+          textInput("wlasny_f", tlumacz("ui_wlasny_f"), width = "100%"),
+          textInput("wlasny_r", tlumacz("ui_wlasny_r"), width = "100%"),
+          checkboxInput("preferuj_3", tlumacz("ui_preferuj3")))),
 
       conditionalPanel("input.zakladka == 'sprawdz'",
-        textAreaInput("szablon2", "Matryca (opcjonalnie): sekwencja lub accession", rows = 4,
-                      width = "100%", placeholder = "Podaj, aby znaleźć miejsca przyłączenia"),
-        textInput("chk_f", "Starter forward (5'→3')", width = "100%"),
-        textInput("chk_r", "Starter reverse (5'→3')", width = "100%")),
+        textAreaInput("szablon2", tlumacz("ui_szablon2"), rows = 4,
+                      width = "100%", placeholder = tlumacz("ui_szablon2_ph")),
+        textInput("chk_f", tlumacz("ui_chk_f"), width = "100%"),
+        textInput("chk_r", tlumacz("ui_chk_r"), width = "100%")),
 
       conditionalPanel("input.zakladka == 'mieszanina'",
         div(class = "dwa",
-          liczba("v_reakcji", "Objętość reakcji (µl)", 25),
-          liczba("n_reakcji", "Liczba reakcji", 8),
-          liczba("zapas", "Zapas na straty (%)", 10),
-          liczba("cykli", "Liczba cykli", 35)),
-        selectInput("polimeraza", "Polimeraza", width = "100%",
-                    choices = setNames(names(POLIMERAZY), vapply(POLIMERAZY, function(x) x$nazwa, ""))),
-        checkboxInput("pcr_z_pary", "Weź Ta i długość produktu z wybranej pary", TRUE),
+          liczba("v_reakcji", tlumacz("ui_v_reakcji"), 25),
+          liczba("n_reakcji", tlumacz("ui_n_reakcji"), 8),
+          liczba("zapas", tlumacz("ui_zapas"), 10),
+          liczba("cykli", tlumacz("ui_cykli"), 35)),
+        selectInput("polimeraza", tlumacz("ui_polimeraza"), width = "100%",
+                    choices = setNames(names(POLIMERAZY), vapply(POLIMERAZY, function(x) tlumacz(x$nazwa_klucz), ""))),
+        checkboxInput("pcr_z_pary", tlumacz("ui_pcr_z_pary"), TRUE),
         conditionalPanel("!input.pcr_z_pary",
           div(class = "dwa",
             liczba("pcr_ta", "Ta (°C)", 55),
-            liczba("pcr_produkt", "Produkt (pz)", 500))),
+            liczba("pcr_produkt", tlumacz("ui_produkt_kol"), 500))),
         tags$details(
-          tags$summary("Stężenia składników"),
+          tags$summary(tlumacz("ui_stezenia")),
           uiOutput("pola_skladnikow"))),
 
       tags$details(
-        tags$summary("Warunki reakcji"),
+        tags$summary(tlumacz("ui_warunki")),
         div(class = "dwa",
           liczba("na", "Na⁺/K⁺ (mM)", 50), liczba("mg", "Mg²⁺ (mM)", 1.5),
           liczba("dntp", "dNTP (mM)", 0.6), liczba("oligo", "Starter (nM)", 50))),
 
       conditionalPanel("input.zakladka == 'projekt'",
-        actionButton("start", "Zaprojektuj startery", class = "btn-glowny")),
+        actionButton("start", tlumacz("ui_btn_projektuj"), class = "btn-glowny")),
       conditionalPanel("input.zakladka == 'sprawdz'",
-        actionButton("sprawdz", "Sprawdź startery", class = "btn-glowny"))),
+        actionButton("sprawdz", tlumacz("ui_btn_sprawdz"), class = "btn-glowny"))),
 
     div(
       conditionalPanel("input.zakladka == 'projekt'", uiOutput("wyniki")),
       conditionalPanel("input.zakladka == 'sprawdz'", uiOutput("sprawdzenie")),
       conditionalPanel("input.zakladka == 'mieszanina'", uiOutput("kalkulator")),
       div(class = "ograniczenia",
-        tags$b("Ograniczenia. "),
-        "Specyficzność jest sprawdzana tylko w podanej bazie sekwencji, to nie BLAST na całym genomie. ",
-        "Dimery i spinki są oceniane uproszczoną metodą, nie termodynamicznie, i tylko dla części startera ",
-        "przyłączającej się do matrycy (bez ogona 5′). Przed zamówieniem starterów zweryfikuj je w Primer-BLAST.")))
-)
+        tags$b(tlumacz("ui_ogr_naglowek")),
+        tlumacz("ui_ogr_1"),
+        tlumacz("ui_ogr_2"),
+        tlumacz("ui_ogr_3"))))
+  )
+}
 
 # --- pomocnicze ------------------------------------------------------------------
 
 zakres <- function(x, nazwa) {
   if (!nzchar(trimws(x))) return(NULL)
-  if (!grepl("^\\s*[0-9]+\\s*-\\s*[0-9]+\\s*$", x)) stop("Zakres ", nazwa, " wpisz jako od-do, np. 100-400.")
+  if (!grepl("^\\s*[0-9]+\\s*-\\s*[0-9]+\\s*$", x)) stop(tlumacz("ui_blad_zakres", nazwa))
   as.numeric(strsplit(x, "-")[[1]])
 }
 
@@ -255,8 +265,8 @@ pusty_na_null <- function(x) if (nzchar(trimws(x))) trimws(x) else NULL
 # Silnik umie czytać pliki z dysku, więc w aplikacji dopuszczamy tylko sekwencję lub accession
 normalizuj_wejscie <- function(x) {
   x <- trimws(x)
-  if (!nzchar(x)) stop("Wklej sekwencję albo wpisz numer accession.")
-  if (file.exists(x)) stop("Wpisz sekwencję lub numer accession, nie nazwę pliku.")
+  if (!nzchar(x)) stop(tlumacz("ui_blad_puste"))
+  if (file.exists(x)) stop(tlumacz("ui_blad_plik"))
   if (grepl(RE_ACCESSION, x) && grepl(RE_GENOMOWE, toupper(x)))
     stop("Podaj accession transkryptu (np. NM_002046), a nie całego chromosomu lub genomu.")
   if (grepl("^[A-Za-z]{1,2}_?[0-9]{5,}(\\.[0-9]+)?$", x)) x <- toupper(x)
@@ -267,7 +277,7 @@ normalizuj_baze <- function(b) {
   b <- trimws(b)
   if (!nzchar(b)) return(NULL)
   if (file.exists(b) || !grepl("^[A-Za-z0-9_.]+( *, *[A-Za-z0-9_.]+)*$", b))
-    stop("W polu specyficzności wpisz numery accession oddzielone przecinkami.")
+    stop(tlumacz("ui_blad_baza"))
   b
 }
 
@@ -275,7 +285,7 @@ zlacza_z_pola <- function(x) {
   x <- trimws(x)
   if (!nzchar(x)) return(integer(0))
   if (!grepl("^[0-9]+([ ]*[,; ][ ]*[0-9]+)*$", x))
-    stop("Granice eksonów wpisz jako liczby oddzielone przecinkami, np. 150, 310.")
+    stop(tlumacz("ui_blad_granice"))
   as.integer(strsplit(x, "[,; ]+")[[1]])
 }
 
@@ -297,12 +307,12 @@ mapka <- function(w, n, zl = integer(0)) {
   podz <- sprintf("<line x1='%.1f' x2='%.1f' y1='20' y2='%d' stroke='#d3dde3'/><text x='%.1f' y='14' font-size='11' text-anchor='middle' fill='#5d6f7e'>%d</text>",
                   X(os), X(os), H, X(os), as.integer(os))
   zlacza_svg <- if (length(zl)) sprintf(paste0("<line x1='%.1f' x2='%.1f' y1='20' y2='%d' stroke='#c0630a' ",
-    "stroke-dasharray='3 3' opacity='.8'><title>Granica eksonów po pozycji %d</title></line>"),
+    "stroke-dasharray='3 3' opacity='.8'><title>", tlumacz("ui_svg_granica"), "</title></line>"),
     X(zl + 0.5), X(zl + 0.5), as.integer(H), as.integer(zl)) else character(0)
   a <- X(w$start_f); b <- X(w$koniec_r)
   lf <- pmax(930 * nchar(w$forward) / n, 9); lr <- pmax(930 * nchar(w$reverse) / n, 9)
   wiersze <- sprintf(paste0(
-    "<g class='wiersz-mapy' onclick='wybierz(%d)'><title>Para %d: %d pz. Kliknij, aby zobaczyć szczegóły</title>",
+    "<g class='wiersz-mapy' onclick='wybierz(%d)'><title>", tlumacz("ui_svg_para"), "</title>",
     "<rect x='20' y='%d' width='930' height='22' fill='transparent'/>",
     "<line x1='20' x2='950' y1='%d' y2='%d' stroke='#d3dde3' stroke-width='2'/>",
     "<line x1='%.1f' x2='%.1f' y1='%d' y2='%d' stroke='#12263a' stroke-width='4'/>",
@@ -311,16 +321,16 @@ mapka <- function(w, n, zl = integer(0)) {
     "<text x='958' y='%d' font-size='12' fill='#12263a'>%d</text></g>"),
     seq_along(y), seq_along(y), as.integer(w$produkt_calk), y - 11, y, y, a, b, y, y,
     a, y - 8, lf, lf + 6, b, y + 8, lr, lr + 6, y + 4, seq_along(y))
-  HTML(paste0("<svg viewBox='0 0 980 ", H, "' role='img' aria-label='Położenie par starterów na matrycy'>",
+  HTML(paste0("<svg viewBox='0 0 980 ", H, "' role='img' aria-label='", tlumacz("ui_svg_opis"), "'>",
               paste(podz, collapse = ""), paste(zlacza_svg, collapse = ""),
               paste(wiersze, collapse = ""), "</svg>"))
 }
 
 # Starter z kolorowym ogonem 5' i przyciskiem kopiowania pełnej sekwencji
 starter_ui <- function(nazwa, klasa, ogon, seq, tm, tm_pelny, gc, poz) {
-  tm_txt <- if (nzchar(ogon)) sprintf("Tm %.1f °C (z ogonem %.1f °C)", tm, tm_pelny) else sprintf("Tm %.1f °C", tm)
+  tm_txt <- if (nzchar(ogon)) tlumacz("ui_tm_z_ogonem", tm, tm_pelny) else sprintf("Tm %.1f °C", tm)
   div(class = paste("starter", klasa),
-    div(class = "opis", nazwa, tags$button("Kopiuj", class = "kopiuj", type = "button",
+    div(class = "opis", nazwa, tags$button(tlumacz("ui_kopiuj"), class = "kopiuj", type = "button",
                                            `data-seq` = paste0(ogon, seq), onclick = "kopiuj(this)")),
     div(class = "seq", "5'-", span(class = "ogon", ogon), seq, "-3'"),
     div(class = "opis", sprintf("%s, GC %.1f%%, %d nt, %s", tm_txt, gc, nchar(seq), poz)))
@@ -332,36 +342,36 @@ lejek <- function(d) {
   wiersz <- function(etykieta, ile) tags$tr(tags$td(etykieta), tags$td(ile))
   et <- function(x, k) if (is.null(x) || is.na(x[k])) 0L else as.integer(x[k])
   tabela <- tags$table(class = "tab",
-    tags$thead(tags$tr(tags$th("Etap"), tags$th("Ile zostało"))),
+    tags$thead(tags$tr(tags$th(tlumacz("ui_lejek_etap")), tags$th(tlumacz("ui_lejek_ile")))),
     tags$tbody(
-      wiersz("Możliwe startery F (wszystkie odcinki)", et(d$F, "wszystkie")),
-      wiersz("F po warunku GC", et(d$F, "po_gc")),
-      wiersz("F po odrzuceniu powtórzeń (5 takich samych zasad)", et(d$F, "po_powtorzeniach")),
-      wiersz("F po warunku na końcu 3'", et(d$F, "po_koncu_3")),
-      wiersz("F po warunku Tm", et(d$F, "po_tm")),
-      wiersz("Startery R po wszystkich warunkach", et(d$R, "po_tm")),
-      if (isTRUE(d$tryb_izo)) wiersz("Startery F obecne we wszystkich izoformach", d$F_w_izoformach),
-      if (isTRUE(d$tryb_izo)) wiersz("Startery R obecne we wszystkich izoformach", d$R_w_izoformach),
-      wiersz("Pary mieszczące się w długości produktu", d$par_po_dlugosci),
-      wiersz("Pary po warunku różnicy Tm", d$par_po_tm),
-      wiersz("Pary po warunku granic eksonów", d$par_po_eksonach),
-      wiersz("Pary z dobrymi pojedynczymi starterami (bez spinek i self-dimerów)", d$par_po_pojedynczych),
-      if (isTRUE(d$tryb_izo)) wiersz("Pary dające produkt we wszystkich izoformach", d$par_po_izoformach),
-      wiersz("Pary bez dimeru F+R", d$par_po_strukturach)))
+      wiersz(tlumacz("ui_lejek_wszystkie"), et(d$F, "wszystkie")),
+      wiersz(tlumacz("ui_lejek_gc"), et(d$F, "po_gc")),
+      wiersz(tlumacz("ui_lejek_powt"), et(d$F, "po_powtorzeniach")),
+      wiersz(tlumacz("ui_lejek_koniec3"), et(d$F, "po_koncu_3")),
+      wiersz(tlumacz("ui_lejek_tm"), et(d$F, "po_tm")),
+      wiersz(tlumacz("ui_lejek_r"), et(d$R, "po_tm")),
+      if (isTRUE(d$tryb_izo)) wiersz(tlumacz("ui_lejek_f_izo"), d$F_w_izoformach),
+      if (isTRUE(d$tryb_izo)) wiersz(tlumacz("ui_lejek_r_izo"), d$R_w_izoformach),
+      wiersz(tlumacz("ui_lejek_par_dl"), d$par_po_dlugosci),
+      wiersz(tlumacz("ui_lejek_par_tm"), d$par_po_tm),
+      wiersz(tlumacz("ui_lejek_par_eks"), d$par_po_eksonach),
+      wiersz(tlumacz("ui_lejek_par_poj"), d$par_po_pojedynczych),
+      if (isTRUE(d$tryb_izo)) wiersz(tlumacz("ui_lejek_par_izo"), d$par_po_izoformach),
+      wiersz(tlumacz("ui_lejek_par_dim"), d$par_po_strukturach)))
   rada <- if (et(d$F, "po_gc") == 0 || et(d$R, "po_gc") == 0)
-      "Wszystko odpadło na zawartości GC — poszerz zakres GC min/max."
+      tlumacz("ui_rada_gc")
     else if (et(d$F, "po_tm") == 0 || et(d$R, "po_tm") == 0)
-      "Wszystko odpadło na temperaturze topnienia — poszerz zakres Tm min/max albo zakres długości startera."
+      tlumacz("ui_rada_tm")
     else if (d$par_po_dlugosci == 0)
-      "Startery są, ale żadna para nie mieści się w podanej długości produktu — poszerz zakres produktu."
+      tlumacz("ui_rada_dl")
     else if (d$par_po_tm == 0)
-      "Pary są, ale różnią się za bardzo temperaturą topnienia — zwiększ maksymalną różnicę Tm."
+      tlumacz("ui_rada_roznica")
     else if (d$par_po_eksonach == 0)
-      "Pary odpadły na warunku granic eksonów — zmień tryb eksonów na „Bez ograniczeń”."
+      tlumacz("ui_rada_eks")
     else if (isTRUE(d$tryb_izo) && isTRUE(d$par_po_izoformach == 0))
-      "Pary odpadły na warunku izoform — wybierz „Pokaż, które izoformy daje para” zamiast wymagania produktu w każdej."
-    else "Pary odpadły na dimerach lub spinkach — spróbuj innego fragmentu matrycy albo innej długości produktu."
-  div(tags$details(tags$summary("Dlaczego nic nie znaleziono?"), tabela), div(class = "uwaga", rada))
+      tlumacz("ui_rada_izo")
+    else tlumacz("ui_rada_struktury")
+  div(tags$details(tags$summary(tlumacz("ui_dlaczego")), tabela), div(class = "uwaga", rada))
 }
 
 rysunek_html <- function(linie, podpis = NULL) tagList(
@@ -374,15 +384,15 @@ rysunki_startera <- function(seq) {
   sp <- najlepsza_spinka(seq)
   if (!is.null(sp))
     wynik[[length(wynik) + 1]] <- tags$details(
-      tags$summary(sprintf("Pokaż spinkę (trzon %d par, pętla %d nt)", sp$dlugosc, sp$petla)),
+      tags$summary(tlumacz("ui_pokaz_spinke", sp$dlugosc, sp$petla)),
       rysunek_html(rysuj_spinke(seq, sp),
-        "Starter zwija się sam na siebie. Zwinięty nie przyłącza się do matrycy, więc reakcja idzie słabiej."))
+        tlumacz("ui_opis_spinki")))
   d <- najlepszy_dimer(seq, seq)
   if (d$ciag >= 4)
     wynik[[length(wynik) + 1]] <- tags$details(
-      tags$summary(sprintf("Pokaż self-dimer (najdłuższy ciąg %d par, razem %d)", d$ciag, d$pary)),
+      tags$summary(tlumacz("ui_pokaz_self", d$ciag, d$pary)),
       rysunek_html(rysuj_dimer(seq, seq, d$przesuniecie),
-        "Dwie kopie tego samego startera sklejają się ze sobą zamiast z matrycą."))
+        tlumacz("ui_opis_self")))
   wynik
 }
 
@@ -390,38 +400,38 @@ czas_mmss <- function(sek) sprintf("%d:%02d", sek %/% 60, sek %% 60)
 
 # Panel BLAST przy wybranej parze: przycisk, stan oczekiwania albo wynik
 blast_ui <- function(st, teraz) {
-  naglowek <- div(class = "opis", tags$b("Specyficzność przez BLAST (NCBI)"))
+  naglowek <- div(class = "opis", tags$b(tlumacz("ui_blast_naglowek")))
   if (is.null(st)) return(div(class = "blast", naglowek,
     div(class = "przyciski",
-      actionButton("blast_start", "Sprawdź tę parę w BLAST", class = "kopiuj"),
-      actionButton("blast_wznow", "Mam już RID, sprawdź wynik", class = "kopiuj"))))
+      actionButton("blast_start", tlumacz("ui_blast_start"), class = "kopiuj"),
+      actionButton("blast_wznow", tlumacz("ui_blast_wznow"), class = "kopiuj"))))
 
   if (!is.null(st$blad))
     return(div(class = "blast", naglowek, div(class = "uwaga zle", st$blad),
-      div(class = "przyciski", actionButton("blast_reset", "Spróbuj jeszcze raz", class = "kopiuj"))))
+      div(class = "przyciski", actionButton("blast_reset", tlumacz("ui_blast_ponow"), class = "kopiuj"))))
 
   if (is.null(st$wynik)) {
     czeka <- as.integer(difftime(teraz, st$start, units = "secs"))
     return(div(class = "blast", naglowek,
       div(class = "blast-czeka",
-        sprintf("Zapytanie w kolejce NCBI od %s. ", czas_mmss(czeka)),
-        "Publiczna kolejka bywa wolna i potrafi to potrwać kilkanaście minut. ",
-        "Możesz w tym czasie korzystać z aplikacji — sprawdzam co minutę. ",
-        tags$br(), "Numer zapytania (RID): ", span(class = "rid", st$rid),
-        tags$br(), "Jeśli zamkniesz kartę, wróć tu i wpisz ten numer, żeby odebrać wynik."),
-      div(class = "przyciski", actionButton("blast_reset", "Przerwij", class = "kopiuj"))))
+        tlumacz("ui_blast_czeka", czas_mmss(czeka)),
+        tlumacz("ui_blast_czeka2"),
+        tlumacz("ui_blast_czeka3"),
+        tags$br(), tlumacz("ui_blast_rid"), span(class = "rid", st$rid),
+        tags$br(), tlumacz("ui_blast_wroc")),
+      div(class = "przyciski", actionButton("blast_reset", tlumacz("ui_blast_przerwij"), class = "kopiuj"))))
   }
 
   w <- st$wynik
-  naglowki <- div(class = "opis", sprintf("Para: F %s / R %s. RID %s.", st$forward, st$reverse, st$rid))
+  naglowki <- div(class = "opis", tlumacz("ui_blast_para", st$forward, st$reverse, st$rid))
   tresc <- if (!nrow(w)) div(class = "uwaga ok", podsumuj_blast(w))
     else tagList(div(class = "uwaga zle", podsumuj_blast(w)),
                  tabela_html(setNames(head(w, 25)[, c("sekwencja", "startery", "produkt_pz", "niedop")],
-                                      c("Sekwencja", "Startery", "Produkt (pz)", "Niedopasowania"))),
-                 if (nrow(w) > 25) div(class = "opis", sprintf("Pokazuję 25 z %d.", nrow(w))))
+                                      c(tlumacz("ui_kol_sekwencja"), tlumacz("ui_kol_startery"), tlumacz("ui_produkt_kol"), tlumacz("ui_niedopasowania")))),
+                 if (nrow(w) > 25) div(class = "opis", tlumacz("ui_blast_25z", nrow(w))))
   div(class = "blast", naglowek, naglowki, tresc,
       div(class = "opis", st$uwaga_zakres),
-      div(class = "przyciski", actionButton("blast_reset", "Sprawdź inną parę", class = "kopiuj")))
+      div(class = "przyciski", actionButton("blast_reset", tlumacz("ui_blast_inna"), class = "kopiuj")))
 }
 
 # Gdzie względem granic eksonów leży para (zl = pozycje ostatnich zasad eksonów)
@@ -433,9 +443,9 @@ opis_zlacz <- function(x, zl) {
   w_f <- any(zl >= x$start_f & zl <= koniec_f - 1L)
   w_r <- any(zl >= start_r & zl <= x$koniec_r - 1L)
   if (!miedzy && !w_f && !w_r)
-    return(div(class = "uwaga zle", "Produkt nie obejmuje granicy eksonów, więc ta para amplifikuje też gDNA."))
-  tekst <- c(if (miedzy) sprintf("granice eksonów między starterami: %d", miedzy),
-             if (w_f) "starter F obejmuje granicę eksonów", if (w_r) "starter R obejmuje granicę eksonów")
+    return(div(class = "uwaga zle", tlumacz("ui_zl_brak")))
+  tekst <- c(if (miedzy) tlumacz("ui_zl_miedzy", miedzy),
+             if (w_f) tlumacz("ui_zl_f"), if (w_r) tlumacz("ui_zl_r"))
   div(class = "uwaga ok", paste0(toupper(substring(tekst[1], 1, 1)), substring(paste(tekst, collapse = "; "), 2)))
 }
 
@@ -443,7 +453,7 @@ opis_izo <- function(x, pelny = FALSE) {
   if (is.null(x$izo_ile)) return(NULL)
   wszystkie <- x$izo_ile == x$izo_razem
   glowny <- div(class = paste("uwaga", if (wszystkie) "ok" else "zle"),
-                sprintf("Izoformy: produkt w %d z %d", x$izo_ile, x$izo_razem))
+                tlumacz("ui_izo_produkt_w", x$izo_ile, x$izo_razem))
   if (!pelny) return(glowny)
   kawalki <- strsplit(x$izo_opis, "; ", fixed = TRUE)[[1]]
   d <- data.frame(Transkrypt = sub(": .*$", "", kawalki), Produkt = sub("^.*?: ", "", kawalki))
@@ -453,16 +463,16 @@ opis_izo <- function(x, pelny = FALSE) {
 # Sortowalna tabela porównawcza wszystkich par; kliknięcie nagłówka sortuje, kliknięcie wiersza wybiera parę
 tabela_porownawcza <- function(w, zl = integer(0)) {
   kol <- list(
-    list("Para", function(x, i) i), list("Produkt (pz)", function(x, i) x$produkt_calk),
+    list(tlumacz("ui_kol_para"), function(x, i) i), list(tlumacz("ui_produkt_kol"), function(x, i) x$produkt_calk),
     list("Forward", function(x, i) x$forward_pelny), list("Reverse", function(x, i) x$reverse_pelny),
     list("Tm F", function(x, i) x$tm_f), list("Tm R", function(x, i) x$tm_r),
     list("ΔTm", function(x, i) round(abs(x$tm_f - x$tm_r), 1)),
     list("GC F (%)", function(x, i) x$gc_f), list("GC R (%)", function(x, i) x$gc_r),
     list("Ta", function(x, i) x$ta))
-  if (length(zl)) kol <- c(kol, list(list("Granice eksonów",
+  if (length(zl)) kol <- c(kol, list(list(tlumacz("ui_granice"),
     function(x, i) sum(zl >= x$start_f & zl < x$koniec_r))))
-  if (!is.null(w$izo_ile)) kol <- c(kol, list(list("Izoformy", function(x, i) sprintf("%d/%d", x$izo_ile, x$izo_razem))))
-  if (!is.null(w$uboczne)) kol <- c(kol, list(list("Uboczne", function(x, i) x$uboczne)))
+  if (!is.null(w$izo_ile)) kol <- c(kol, list(list(tlumacz("ui_kol_izoformy"), function(x, i) sprintf("%d/%d", x$izo_ile, x$izo_razem))))
+  if (!is.null(w$uboczne)) kol <- c(kol, list(list(tlumacz("ui_kol_uboczne"), function(x, i) x$uboczne)))
   naglowek <- tags$tr(lapply(kol, function(k) tags$th(k[[1]], onclick = "sortuj(this)")))
   wiersze <- lapply(seq_len(nrow(w)), function(i) {
     x <- w[i, ]
@@ -473,14 +483,20 @@ tabela_porownawcza <- function(w, zl = integer(0)) {
   div(class = "por-wrap", tags$table(class = "por", tags$thead(naglowek), tags$tbody(wiersze)))
 }
 
-legenda <- HTML(paste0("<div class='legenda'><i style='background:#0b7a75'></i>forward",
-  "<i style='background:#b5367a'></i>reverse (zaznaczony na nici +)",
-  "<i style='background:#dde8ee'></i>produkt<i style='background:#f4cf5b'></i>miejsce enzymu",
-  "<i style='background:#fff;border-left:3px solid #c0630a;border-radius:0'></i>granica eksonów</div>"))
+legenda <- function() HTML(paste0("<div class='legenda'><i style='background:#0b7a75'></i>", tlumacz("ui_leg_f"),
+  "<i style='background:#b5367a'></i>", tlumacz("ui_leg_r"),
+  "<i style='background:#dde8ee'></i>", tlumacz("ui_leg_produkt"),
+  "<i style='background:#f4cf5b'></i>", tlumacz("ui_leg_enzym"),
+  "<i style='background:#fff;border-left:3px solid #c0630a;border-radius:0'></i>", tlumacz("ui_leg_granica"), "</div>"))
 
 # --- serwer ----------------------------------------------------------------------
 
 server <- function(input, output, session) {
+  # Jedna opcja na proces, a sesji moze byc wiele, wiec ustawiamy jezyk na poczatku kazdego bloku,
+  # ktory sklada teksty. W Shiny kod jednej sesji wykonuje sie w calosci przed kolejna, wiec to wystarcza.
+  jez_sesji <- jezyk_ustaw(parseQueryString(isolate(session$clientData$url_search))$lang)
+  J <- function() jezyk_ustaw(jez_sesji)
+
   observeEvent(input$przyklad, updateTextAreaInput(session, "wejscie", value = "NM_002046"))
   observeEvent(input$zastosowanie, {
     z <- switch(input$zastosowanie, qpcr = c(70, 200), klon = c(100, 3000), c(70, 1000))
@@ -491,7 +507,7 @@ server <- function(input, output, session) {
   warunki <- function() {
     w <- list(na = input$na, mg = input$mg, dntp = input$dntp, oligo = input$oligo)
     if (anyNA(unlist(w)) || any(unlist(w) < 0) || w$oligo <= 0)
-      stop("Warunki reakcji muszą być liczbami dodatnimi (stężenie startera) lub nieujemnymi.")
+      stop(tlumacz("ui_blad_warunki"))
     w
   }
 
@@ -505,6 +521,7 @@ server <- function(input, output, session) {
   observeEvent(input$blast_reset, blast(NULL))
 
   zacznij_blast <- function(rid = NULL) {
+    J()
     r <- wynik()
     if (is.null(r) || !is.null(r$blad) || !nrow(r$w)) return()
     i <- min(sel(), nrow(r$w)); x <- r$w[i, ]
@@ -512,12 +529,9 @@ server <- function(input, output, session) {
                forward = x$forward, reverse = x$reverse,
                dl_f = nchar(x$forward), dl_r = nchar(x$reverse), produkt = x$produkt_pz,
                akcesja = r$akcesja, baza = input$blast_baza, wynik = NULL, blad = NULL,
-               uwaga_zakres = sprintf(paste("Przeszukano bazę %s%s. Trafienie liczy się jako miejsce startu,",
-                                            "gdy dopasowanie obejmuje koniec 3' startera i ma najwyżej 3 niedopasowania;",
-                                            "ich rozmieszczenia tabela BLAST nie podaje, więc tego nie sprawdzamy."),
-                                      BLAST_BAZY[[input$blast_baza]],
+               uwaga_zakres = tlumacz("ui_blast_zakres", blast_bazy()[[input$blast_baza]],
                                       if (nzchar(input$blast_organizm))
-                                        paste0(", organizm: ", BLAST_ORGANIZMY[[input$blast_organizm]]) else ""))
+                                        tlumacz("ui_blast_organizm_opis", blast_organizmy()[[input$blast_organizm]]) else ""))
     if (is.null(rid)) {
       st <- tryCatch({
         o <- blast_wyslij(x$forward, x$reverse, input$blast_baza, input$blast_organizm, input$blast_email)
@@ -528,9 +542,9 @@ server <- function(input, output, session) {
   }
   observeEvent(input$blast_start, zacznij_blast())
   observeEvent(input$blast_wznow, showModal(modalDialog(
-    title = "Odbierz wynik wcześniejszego zapytania",
-    textInput("blast_rid", "Numer zapytania (RID)", placeholder = "np. JSP7ZE0X016"),
-    footer = tagList(modalButton("Anuluj"), actionButton("blast_rid_ok", "Sprawdź")))))
+    title = tlumacz("ui_blast_modal"),
+    textInput("blast_rid", tlumacz("ui_blast_rid_pole"), placeholder = "np. JSP7ZE0X016"),
+    footer = tagList(modalButton(tlumacz("ui_anuluj")), actionButton("blast_rid_ok", tlumacz("ui_sprawdz"))))))
   observeEvent(input$blast_rid_ok, {
     removeModal()
     rid <- toupper(trimws(input$blast_rid))
@@ -540,6 +554,7 @@ server <- function(input, output, session) {
   # Odpytywanie: NCBI prosi, by nie pytać o ten sam RID częściej niż raz na minutę
   observe({
     zegar()
+    J()
     st <- isolate(blast())
     if (is.null(st) || !is.null(st$blad) || !is.null(st$wynik) || is.null(st$rid)) return()
     if (as.numeric(difftime(Sys.time(), st$ostatnie, units = "secs")) < BLAST_ODSTEP_S) return()
@@ -554,22 +569,22 @@ server <- function(input, output, session) {
         modifyList(st, list(wynik = odsiej_zamierzony(w, st$akcesja, st$produkt)))
       }
       else if (status == "UNKNOWN")
-        modifyList(st, list(blad = paste0("NCBI nie zna już zapytania ", st$rid,
-                                          ". Wyniki są przechowywane ograniczony czas — wyślij je jeszcze raz.")))
-      else modifyList(st, list(blad = paste0("BLAST zakończył się błędem (status ", status, ").")))
-    }, error = function(e) modifyList(st, list(blad = paste0("Nie udało się odpytać NCBI: ", conditionMessage(e)))))
+        modifyList(st, list(blad = tlumacz("ui_blast_wygaslo", st$rid)))
+      else modifyList(st, list(blad = tlumacz("ui_blast_blad_status", status)))
+    }, error = function(e) modifyList(st, list(blad = tlumacz("ui_blast_blad_zapytania", conditionMessage(e)))))
     blast(nowy)
   })
 
   # --- projektowanie
   wynik <- eventReactive(input$start, {
-    withProgress(message = "Szukam starterów…", tryCatch({
+    J()
+    withProgress(message = tlumacz("ui_szukam"), tryCatch({
       wej <- normalizuj_wejscie(input$wejscie)
       pola <- c("tm_min", "tm_opt", "tm_max", "tm_roznica", "dl_min", "dl_opt", "dl_max",
                 "gc_min", "gc_max", "ile")
       p <- setNames(lapply(pola, function(id) input[[id]]), pola)
       p$produkt <- c(input$prod_min, input$prod_max)
-      if (anyNA(unlist(p))) stop("Uzupełnij wszystkie parametry liczbowe.")
+      if (anyNA(unlist(p))) stop(tlumacz("ui_blad_param"))
       p <- c(p, warunki(), list(zakres_f = zakres(input$zakres_f, "F"), zakres_r = zakres(input$zakres_r, "R"),
                                 wlasny_f = pusty_na_null(input$wlasny_f), wlasny_r = pusty_na_null(input$wlasny_r),
                                 preferuj_3 = input$preferuj_3))
@@ -577,30 +592,30 @@ server <- function(input, output, session) {
       ogon_r <- zbuduj_ogon(input$enz_r, input$klamra_r)
       tr <- wczytaj_transkrypt(wej)
       szablon <- tr$seq
-      if (nchar(szablon) > 20000) stop("Sekwencja może mieć najwyżej 20 000 pz.")
-      if (p$ile < 1 || p$ile > 30) stop("Liczba par musi być od 1 do 30.")
+      if (nchar(szablon) > 20000) stop(tlumacz("ui_blad_20k"))
+      if (p$ile < 1 || p$ile > 30) stop(tlumacz("ui_blad_ile"))
       baza <- normalizuj_baze(input$baza)
 
       # Granice eksonów: z adnotacji rekordu NCBI plus wpisane ręcznie
       reczne <- zlacza_z_pola(input$zlacza_reczne)
       if (any(reczne < 1 | reczne >= nchar(szablon)))
-        stop("Granica eksonów musi leżeć w zakresie 1 do ", nchar(szablon) - 1, ".")
+        stop(tlumacz("blad_granica_zakres", nchar(szablon) - 1L))
       zl <- sort(unique(c(tr$zlacza, reczne)))
       if (input$exon_tryb != "brak" && !length(zl))
-        stop("Ten rekord nie ma adnotacji eksonów. Wpisz granice eksonów ręcznie albo wyłącz to ograniczenie.")
+        stop(tlumacz("ui_blad_bez_adn"))
 
       # Izoformy genu z NCBI
       inne <- list(); izo <- NULL
       if (input$izo_tryb != "brak") {
-        if (is.na(tr$geneid)) stop("Izoformy pobieram dla numeru accession z adnotacją genu (np. NM_002046).")
+        if (is.na(tr$geneid)) stop(tlumacz("ui_blad_izo_acc"))
         inne <- tryCatch(pobierz_izoformy(tr$geneid), error = function(e)
-          stop("Nie udało się pobrać izoform z NCBI. Spróbuj ponownie za chwilę.", call. = FALSE))
+          stop(tlumacz("ui_blad_izo_pobranie"), call. = FALSE))
         izo <- sekwencje_izoform(tr, inne)
-        if (length(izo) < 2) stop("NCBI nie zwróciło innych izoform tego genu.")
+        if (length(izo) < 2) stop(tlumacz("ui_blad_izo_brak"))
       }
       p <- c(p, list(zlacza = zl, exon_tryb = input$exon_tryb, izoformy = izo,
                      izo_tryb = if (!is.null(izo) && input$izo_tryb == "wszystkie") "wszystkie" else "brak"))
-      uwaga <- "Brak par spełniających kryteria."
+      uwaga <- tlumacz("ui_brak_par")
       w <- withCallingHandlers(
         if (is.null(baza)) do.call(zaprojektuj_startery, c(list(szablon), p))
         else do.call(zaprojektuj_specyficzne, c(list(szablon, baza), p)),
@@ -613,31 +628,33 @@ server <- function(input, output, session) {
     }, error = function(e) {
       tekst <- conditionMessage(e)
       if (grepl("cannot open", tekst))
-        tekst <- "Nie udało się pobrać danych z NCBI. Sprawdź numer accession i internet."
+        tekst <- tlumacz("ui_blad_ncbi")
       list(blad = tekst)
     }))
   })
   observeEvent(wynik(), sel(1L))
 
   output$wyniki <- renderUI({
+    J()
     if (input$start == 0) return(div(class = "panel",
-      "Podaj sekwencję i kliknij „Zaprojektuj startery”. Tu pojawi się mapka, szczegóły wybranej pary i lista par."))
+      tlumacz("ui_pusto_projekt")))
     r <- wynik()
     if (!is.null(r$blad)) return(div(class = "panel zle", r$blad))
     if (!nrow(r$w)) return(div(class = "panel", div(class = "uwaga zle", r$uwaga), lejek(r$diag)))
     tagList(
       div(class = "mapa mapa-przewijana",
-        div(class = "opis", paste("Matryca:", r$n, "pz. Kliknij wiersz, aby zobaczyć szczegóły pary.",
-                                  if (length(r$zl)) "Pomarańczowe linie to granice eksonów.")),
+        div(class = "opis", paste(tlumacz("ui_matryca"), r$n, tlumacz("ui_mapa_opis"),
+                                  if (length(r$zl)) tlumacz("ui_mapa_zlacza"))),
         mapka(r$w, r$n, r$zl)),
       if (!is.null(r$izo)) div(class = "mapa",
-        tags$b(sprintf("Izoformy genu (%d)", nrow(r$izo))), tabela_html(r$izo)),
-      downloadButton("csv", "Pobierz wszystkie pary (CSV)"),
+        tags$b(tlumacz("ui_izoformy_genu", nrow(r$izo))), tabela_html(r$izo)),
+      downloadButton("csv", tlumacz("ui_pobierz_csv")),
       tabela_porownawcza(r$w, r$zl),
       uiOutput("szczegoly"))
   })
 
   output$szczegoly <- renderUI({
+    J()
     r <- wynik()
     req(is.null(r$blad), nrow(r$w) > 0)
     i <- min(sel(), nrow(r$w)); x <- r$w[i, ]
@@ -646,33 +663,33 @@ server <- function(input, output, session) {
     pokaz <- union(r$enz, input$enz_pokaz)
     ostrz <- lapply(r$enz, function(e)
       if (ciecia[[e]] > 0)
-        div(class = "uwaga zle", sprintf("%s tnie wewnątrz produktu (%d razy). Do klonowania tym enzymem wybierz inną parę lub enzym.", e, ciecia[[e]]))
-      else div(class = "uwaga ok", sprintf("%s nie tnie wewnątrz produktu.", e)))
+        div(class = "uwaga zle", tlumacz("ui_enz_tnie", e, ciecia[[e]]))
+      else div(class = "uwaga ok", tlumacz("ui_enz_nie_tnie", e)))
     rozmiar <- if (x$produkt_calk != x$produkt_pz)
-      sprintf("produkt %d pz (z ogonami %d pz)", x$produkt_pz, x$produkt_calk) else sprintf("produkt %d pz", x$produkt_pz)
+      tlumacz("ui_produkt_z_ogonami", x$produkt_pz, x$produkt_calk) else tlumacz("ui_produkt_pz", x$produkt_pz)
     div(class = "karta szczegoly",
-      div(class = "gora", tags$b(sprintf("Wybrana para: %d", i)), span(rozmiar)),
+      div(class = "gora", tags$b(tlumacz("ui_wybrana_para", i)), span(rozmiar)),
       if (!is.null(x$uboczne))
-        (if (x$uboczne == 0) div(class = "uwaga ok", "Brak produktów ubocznych w podanej liście sekwencji")
-         else div(class = "uwaga zle", sprintf("Produkty uboczne w podanej liście: %d. %s", x$uboczne, x$gdzie))),
+        (if (x$uboczne == 0) div(class = "uwaga ok", tlumacz("ui_brak_ubocznych"))
+         else div(class = "uwaga zle", tlumacz("ui_sa_uboczne", x$uboczne, x$gdzie))),
       div(class = "kolumny",
         div(
-          starter_ui("Forward", "", x$ogon_f, x$forward, x$tm_f, x$tm_f_pelny, x$gc_f, paste("od pozycji", x$start_f)),
-          starter_ui("Reverse", "rev", x$ogon_r, x$reverse, x$tm_r, x$tm_r_pelny, x$gc_r, paste("do pozycji", x$koniec_r)),
-          div(class = "opis", sprintf("Orientacyjna temperatura przyłączania Ta ≈ %.1f °C (niższe Tm − 5 °C)", x$ta)),
+          starter_ui("Forward", "", x$ogon_f, x$forward, x$tm_f, x$tm_f_pelny, x$gc_f, paste(tlumacz("ui_od_pozycji"), x$start_f)),
+          starter_ui("Reverse", "rev", x$ogon_r, x$reverse, x$tm_r, x$tm_r_pelny, x$gc_r, paste(tlumacz("ui_do_pozycji"), x$koniec_r)),
+          div(class = "opis", tlumacz("ui_ta_opis", x$ta)),
           ostrz,
           opis_zlacz(x, r$zl), opis_izo(x, pelny = TRUE),
           div(class = "uwaga",
-              tags$b("Tną raz w produkcie: "), paste(c(names(ciecia)[ciecia == 1], if (!any(ciecia == 1)) "żaden"), collapse = ", ")),
+              tags$b(tlumacz("ui_tna_raz")), paste(c(names(ciecia)[ciecia == 1], if (!any(ciecia == 1)) tlumacz("ui_zaden")), collapse = ", ")),
           div(class = "uwaga",
-              tags$b("Nie tną: "), paste(c(names(ciecia)[ciecia == 0], if (!any(ciecia == 0)) "żaden"), collapse = ", "))),
+              tags$b(tlumacz("ui_nie_tna")), paste(c(names(ciecia)[ciecia == 0], if (!any(ciecia == 0)) tlumacz("ui_zaden")), collapse = ", "))),
         div(class = "zel", HTML(zel_svg(x$produkt_calk)),
-            div(class = "opis", "Wirtualny żel: drabina i prążek produktu"))),
-      HTML(widok_sekwencji(r$szablon, x, enzymy = pokaz, zlacza = r$zl)), legenda,
+            div(class = "opis", tlumacz("ui_zel")))),
+      HTML(widok_sekwencji(r$szablon, x, enzymy = pokaz, zlacza = r$zl)), legenda(),
       div(class = "przyciski",
-        tags$button("Kopiuj sekwencję produktu", class = "kopiuj", type = "button", onclick = "kopiuj(this)",
+        tags$button(tlumacz("ui_kopiuj_produkt"), class = "kopiuj", type = "button", onclick = "kopiuj(this)",
                     `data-seq` = sekwencja_produktu(r$szablon, x)),
-        downloadButton("zamowienie", "Pobierz do zamówienia (CSV)")),
+        downloadButton("zamowienie", tlumacz("ui_pobierz_zamowienie"))),
       blast_ui(blast(), zegar_teraz()))
   })
 
@@ -693,18 +710,20 @@ server <- function(input, output, session) {
   SK <- domyslne_skladniki()
 
   output$pola_skladnikow <- renderUI({
+    J()
     lapply(seq_len(nrow(SK)), function(i) {
       tagList(
         div(class = "opis", SK$nazwa[i]),
         div(class = "dwa",
-          numericInput(paste0("sk_wyj_", i), paste("wyjściowe", SK$jedn_wyj[i]), SK$wyjsciowe[i]),
+          numericInput(paste0("sk_wyj_", i), paste(tlumacz("ui_wyjsciowe"), SK$jedn_wyj[i]), SK$wyjsciowe[i]),
           numericInput(paste0("sk_kon_", i),
-                       paste(if (SK$tryb[i] == "ilosc") "na reakcję" else "końcowe", SK$jedn_konc[i]),
+                       paste(if (SK$tryb[i] == "ilosc") tlumacz("ui_na_reakcje") else tlumacz("ui_koncowe"), SK$jedn_konc[i]),
                        SK$koncowe[i])))
     })
   })
 
   kalkulacja <- reactive({
+    J()
     tryCatch({
       sk <- SK
       for (i in seq_len(nrow(sk))) {
@@ -717,7 +736,7 @@ server <- function(input, output, session) {
       z_pary <- isTRUE(input$pcr_z_pary) && !is.null(r)
       ta <- if (z_pary) r$ta else input$pcr_ta
       produkt <- if (z_pary) r$produkt else input$pcr_produkt
-      if (is.null(ta) || is.null(produkt)) stop("Podaj Ta i długość produktu.")
+      if (is.null(ta) || is.null(produkt)) stop(tlumacz("ui_blad_ta_produkt"))
       list(m = m, prog = program_cykli(ta, produkt, input$polimeraza, input$cykli),
            czas = czas_programu_min(produkt, input$polimeraza, input$cykli),
            ta = ta, produkt = produkt, z_pary = z_pary, para = if (z_pary) r$i else NA_integer_)
@@ -734,6 +753,7 @@ server <- function(input, output, session) {
   })
 
   output$kalkulator <- renderUI({
+    J()
     k <- kalkulacja()
     if (!is.null(k$blad)) return(div(class = "panel zle", k$blad))
     m <- k$m
@@ -747,23 +767,21 @@ server <- function(input, output, session) {
     })
     div(
       div(class = "mapa",
-        tags$b("Mieszanina reakcyjna"),
-        div(class = "opis", sprintf(
-          "%s reakcji po %s µl, zapas %s%%, czyli mieszanina na %s reakcji.",
+        tags$b(tlumacz("ui_mieszanina")),
+        div(class = "opis", tlumacz("ui_podsumowanie_mieszaniny",
           m$n_reakcji, m$v_reakcji, m$zapas_proc, formatC(m$mnoznik, format = "f", digits = 1))),
         if (m$za_duzo) div(class = "uwaga zle", sprintf(
-          "Składniki zajmują %s µl, czyli więcej niż cała reakcja (%s µl). Zwiększ objętość reakcji albo zmniejsz stężenia.",
+          tlumacz("ui_za_duzo"),
           liczby(m$suma_skladnikow), m$v_reakcji)),
         tags$table(class = "tab",
-          tags$thead(tags$tr(tags$th("Składnik"), tags$th("Na 1 reakcję (µl)"),
-                             tags$th("Na mieszaninę (µl)"))),
+          tags$thead(tags$tr(tags$th(tlumacz("ui_skladnik")), tags$th(tlumacz("ui_na_1_reakcje")),
+                             tags$th(tlumacz("ui_na_mieszanine")))),
           tags$tbody(wiersze)),
         if (length(m$osobno))
-          div(class = "opis", paste0(paste(m$osobno, collapse = ", "),
-            " dodaj osobno do każdej probówki, dlatego nie liczy się do wspólnej mieszaniny.")),
+          div(class = "opis", tlumacz("ui_osobno", paste(m$osobno, collapse = ", "))),
         div(class = "przyciski",
-          tags$button("Kopiuj mieszaninę", class = "kopiuj", type = "button", onclick = "kopiuj(this)",
-            `data-seq` = paste(c(sprintf("Mieszanina PCR: %d reakcji po %s ul (zapas %s%%)",
+          tags$button(tlumacz("ui_kopiuj_mieszanine"), class = "kopiuj", type = "button", onclick = "kopiuj(this)",
+            `data-seq` = paste(c(tlumacz("ui_kopia_mieszaniny",
                                          m$n_reakcji, m$v_reakcji, m$zapas_proc),
               sprintf("%s: %s ul na reakcje, %s ul na mieszanine", m$tabela$nazwa,
                       liczby(m$tabela$objetosc),
@@ -771,33 +789,34 @@ server <- function(input, output, session) {
               collapse = "\n")))),
 
       div(class = "mapa",
-        tags$b("Program cykli"),
+        tags$b(tlumacz("ui_program")),
         div(class = "opis", if (k$z_pary)
-          sprintf("Ta %.1f °C i produkt %d pz z wybranej pary %d.", k$ta, as.integer(k$produkt), k$para)
-          else sprintf("Ta %.1f °C i produkt %d pz wpisane ręcznie.", k$ta, as.integer(k$produkt))),
+          tlumacz("ui_prog_z_pary", k$ta, as.integer(k$produkt), k$para)
+          else tlumacz("ui_prog_recznie", k$ta, as.integer(k$produkt))),
         tags$table(class = "tab",
-          tags$thead(tags$tr(tags$th("Etap"), tags$th("Temperatura (°C)"), tags$th("Czas"), tags$th("Cykle"))),
+          tags$thead(tags$tr(tags$th(tlumacz("ui_lejek_etap")), tags$th(tlumacz("ui_temperatura")), tags$th(tlumacz("ui_czas")), tags$th(tlumacz("ui_cykle")))),
           tags$tbody(lapply(seq_len(nrow(k$prog)), function(i) tags$tr(
             tags$td(k$prog$etap[i]), tags$td(k$prog$temperatura[i]),
             tags$td(k$prog$czas[i]), tags$td(k$prog$cykle[i]))))),
-        div(class = "opis", sprintf("Szacowany czas programu: około %d minut (bez czasu na zmiany temperatury).",
+        div(class = "opis", tlumacz("ui_czas_programu",
                                     round(k$czas))),
-        div(class = "uwaga zle", tags$b("To są wyliczenia, nie protokół producenta. "),
-            "Czasy, temperatury i stężenia sprawdź w instrukcji swojej polimerazy — ",
-            "różne zestawy wymagają innych warunków.")))
+        div(class = "uwaga zle", tags$b(tlumacz("ui_nie_protokol")),
+            tlumacz("ui_nie_protokol2"),
+            tlumacz("ui_nie_protokol3"))))
   })
 
   # --- sprawdzanie własnych starterów
   sprawdzenie <- eventReactive(input$sprawdz, {
+    J()
     tryCatch({
       p <- warunki()
       f <- if (nzchar(trimws(input$chk_f))) czysc_starter(input$chk_f, "forward")
       r <- if (nzchar(trimws(input$chk_r))) czysc_starter(input$chk_r, "reverse")
-      if (is.null(f) && is.null(r)) stop("Wpisz co najmniej jeden starter.")
+      if (is.null(f) && is.null(r)) stop(tlumacz("ui_blad_jeden_starter"))
       szablon <- NULL
       if (nzchar(trimws(input$szablon2))) {
         szablon <- wczytaj_sekwencje(normalizuj_wejscie(input$szablon2))
-        if (nchar(szablon) > 20000) stop("Sekwencja może mieć najwyżej 20 000 pz.")
+        if (nchar(szablon) > 20000) stop(tlumacz("ui_blad_20k"))
       }
       opisz <- function(nazwa, s) if (!is.null(s))
         list(nazwa = nazwa, a = analiza_startera(s, p), traf = if (!is.null(szablon)) dopasowania(s, szablon))
@@ -814,14 +833,15 @@ server <- function(input, output, session) {
       list(startery = st, para = para, ma_szablon = !is.null(szablon))
     }, error = function(e) {
       tekst <- conditionMessage(e)
-      if (grepl("cannot open", tekst)) tekst <- "Nie udało się pobrać danych z NCBI. Sprawdź numer accession i internet."
+      if (grepl("cannot open", tekst)) tekst <- tlumacz("ui_blad_ncbi")
       list(blad = tekst)
     })
   })
 
   output$sprawdzenie <- renderUI({
+    J()
     if (input$sprawdz == 0) return(div(class = "panel",
-      "Wpisz jeden lub dwa startery i kliknij „Sprawdź startery”. Pokażę Tm, GC, spinki, dimery, a po podaniu matrycy także miejsca przyłączenia i produkt."))
+      tlumacz("ui_pusto_sprawdz")))
     r <- sprawdzenie()
     if (!is.null(r$blad)) return(div(class = "panel zle", r$blad))
     tagList(
@@ -829,20 +849,20 @@ server <- function(input, output, session) {
         a <- s$a
         zle_dimer <- a$dimer >= 8 || a$dimer3 >= 4
         traf <- if (!r$ma_szablon) NULL else if (!nrow(s$traf)) div(class = "uwaga zle",
-          "Nie znaleziono miejsca przyłączenia w matrycy (do 3 niedopasowań).")
+          tlumacz("ui_brak_miejsca"))
         else tabela_html(data.frame(
           Pozycja = sprintf("%d–%d", s$traf$poz, s$traf$poz + a$dl - 1L)[seq_len(min(8, nrow(s$traf)))],
-          Orientacja = ifelse(s$traf$nic == "+", "jak forward (nić +)", "jak reverse (nić −)")[seq_len(min(8, nrow(s$traf)))],
+          Orientacja = ifelse(s$traf$nic == "+", tlumacz("ui_jak_forward"), tlumacz("ui_jak_reverse"))[seq_len(min(8, nrow(s$traf)))],
           Niedopasowania = s$traf$niedop[seq_len(min(8, nrow(s$traf)))], check.names = FALSE))
         div(class = "karta sprawdz-karta",
           div(class = "gora", tags$b(s$nazwa), span(sprintf("%d nt", a$dl))),
           div(class = "seq", paste0("5'-", a$seq, "-3'")),
-          div(chip(a$dl >= 18 && a$dl <= 25, sprintf("długość %d nt", a$dl)),
+          div(chip(a$dl >= 18 && a$dl <= 25, tlumacz("ui_dlugosc_nt", a$dl)),
               chip(a$gc >= 40 && a$gc <= 60, sprintf("GC %.1f%%", a$gc)),
               chip(a$tm >= 55 && a$tm <= 65, sprintf("Tm %.1f °C", a$tm)),
-              chip(a$klamra, if (a$klamra) "G/C na końcu 3′" else "brak G/C na końcu 3′"),
-              chip(!a$spinka, if (a$spinka) "możliwa spinka" else "brak spinek"),
-              chip(!zle_dimer, if (zle_dimer) "możliwy self-dimer" else "brak self-dimeru")),
+              chip(a$klamra, if (a$klamra) tlumacz("ui_gc_koniec") else tlumacz("ui_brak_gc_koniec")),
+              chip(!a$spinka, if (a$spinka) tlumacz("ui_mozliwa_spinka") else tlumacz("ui_brak_spinek")),
+              chip(!zle_dimer, if (zle_dimer) tlumacz("ui_mozliwy_self") else tlumacz("ui_brak_self"))),
           rysunki_startera(a$seq),
           traf)
       }),
@@ -850,22 +870,22 @@ server <- function(input, output, session) {
         pa <- r$para
         zle_c <- pa$dimer >= 8 || pa$dimer3 >= 4
         div(class = "karta sprawdz-karta",
-          div(class = "gora", tags$b("Para")),
-          div(chip(pa$dtm <= 3, sprintf("różnica Tm %.1f °C", pa$dtm)),
-              chip(!zle_c, if (zle_c) "możliwy dimer F+R" else "brak dimeru F+R"),
+          div(class = "gora", tags$b(tlumacz("ui_kol_para"))),
+          div(chip(pa$dtm <= 3, tlumacz("ui_roznica_tm", pa$dtm)),
+              chip(!zle_c, if (zle_c) tlumacz("ui_mozliwy_fr") else tlumacz("ui_brak_fr")),
               chip(TRUE, sprintf("Ta ≈ %.1f °C", pa$ta))),
           if (!is.null(pa$rys) && pa$rys$ciag >= 4) tags$details(
-            tags$summary(sprintf("Pokaż sklejenie F z R (najdłuższy ciąg %d par, razem %d)",
+            tags$summary(tlumacz("ui_pokaz_fr",
                                  pa$rys$ciag, pa$rys$pary)),
             rysunek_html(pa$rys$linie,
-              "Startery sklejają się ze sobą. Sklejone zużywają się na siebie zamiast na matrycę, a przy końcach 3' polimeraza może je wydłużyć i powstaje produkt złożony z samych starterów.")),
+              tlumacz("ui_opis_fr"))),
           if (r$ma_szablon) {
             if (is.null(pa$produkty) || !nrow(pa$produkty))
-              div(class = "uwaga zle", "Ta para nie daje produktu w podanej matrycy.")
+              div(class = "uwaga zle", tlumacz("ui_brak_produktu"))
             else tabela_html(setNames(
               data.frame(pa$produkty$od, pa$produkty$do, pa$produkty$produkt_pz,
                          pa$produkty$niedop_f, pa$produkty$niedop_r),
-              c("Od", "Do", "Długość (pz)", "Niedop. F", "Niedop. R")))
+              c(tlumacz("ui_kol_od"), tlumacz("ui_kol_do"), tlumacz("ui_dlugosc_pz"), tlumacz("ui_niedop_f"), tlumacz("ui_niedop_r"))))
           })
       })
   })
