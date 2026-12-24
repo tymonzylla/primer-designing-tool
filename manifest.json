@@ -931,16 +931,16 @@
       "checksum": "995d9f3f9934d84a606b71585750db33"
     },
     "R/primer_design.R": {
-      "checksum": "079329ee07fa9c09d2838add043549d3"
+      "checksum": "0ddb3e3273de3269e1735fcc7a5e0ddd"
     },
     "R/specificity.R": {
       "checksum": "9069c125108978b40f53aa2912dd4c61"
     },
     "README.md": {
-      "checksum": "f46283acebccd08c6fbad47fb07c1d19"
+      "checksum": "4397b42a74fee73ddbba66b8e658a35e"
     },
     "app.R": {
-      "checksum": "1022e3cec131357f3e5485126a16883c"
+      "checksum": "725da070c4a90b4450a628304900c0a2"
     },
     "data/przyklad.fasta": {
       "checksum": "56d8cd10752074111c7cb1f1f6c2fb96"
@@ -956,6 +956,9 @@
     },
     "tests/test_blast.R": {
       "checksum": "a6b5146f73e616480ce7e81286d5a32c"
+    },
+    "tests/test_diagnostyka.R": {
+      "checksum": "10d414c66b635a07de77b2b13b016272"
     },
     "tests/test_ncbi_na_zywo.R": {
       "checksum": "912753a79ddcf733400bd713dd8984ce"

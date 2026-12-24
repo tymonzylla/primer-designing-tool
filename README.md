@@ -15,6 +15,7 @@ Projektowanie starterów PCR w R (base R + Shiny do aplikacji).
 - zakładka „Sprawdź własne": Tm, GC, spinki, dimery i miejsca przyłączenia w matrycy,
 - eksony (v0.5): granice eksonów z adnotacji rekordu NCBI (albo wpisane ręcznie), tryby „granica eksonów między starterami" (omija gDNA) i „starter obejmuje granicę eksonów" (min. 7 zasad po stronie 5′ i 4 po stronie 3′), zaznaczenie granic na mapce i w widoku sekwencji,
 - kalkulator mieszaniny reakcyjnej i programu cykli (v0.7): objętości składników na reakcję i na wspólną mieszaninę z zapasem, czas wydłużania liczony z długości produktu, Ta i produkt brane z wybranej pary,
+- wyjaśnianie braku wyników (v0.7): gdy nie ma żadnej pary, aplikacja pokazuje, na którym warunku odpadli kandydaci, i podpowiada, co poluzować,
 - układ dopasowany do telefonu (v0.7): panel, mapka, tabele i widok sekwencji mieszczą się na wąskim ekranie,
 - specyficzność przez prawdziwy BLAST w NCBI (v0.6): wysłanie wybranej pary, wybór bazy i organizmu, odpytywanie w tle (aplikacja nie zamiera na czas oczekiwania), odbiór wyniku po numerze RID, lista produktów ubocznych z pominięciem produktu zamierzonego,
 - izoformy (v0.5): pobranie wszystkich transkryptów RefSeq genu z NCBI, informacja, w ilu izoformach para daje produkt (i jakiej długości), oraz tryb „tylko pary dające produkt w każdej izoformie".
@@ -32,6 +33,7 @@ Projektowanie starterów PCR w R (base R + Shiny do aplikacji).
     Rscript tests/test_v05.R             # eksony i izoformy, bez internetu (makieta NCBI)
     Rscript tests/test_blast.R           # moduł BLAST, bez internetu (makieta NCBI)
     Rscript tests/test_pcr.R             # kalkulator mieszaniny i cykli
+    Rscript tests/test_diagnostyka.R     # wyjaśnianie, dlaczego nie znaleziono par
     Rscript tests/test_ncbi_na_zywo.R    # sprawdza prawdziwy NCBI, wymaga internetu
 
 Zestawy offline uruchamiają się automatycznie na GitHubie przy każdej zmianie na `main`

@@ -41,3 +41,6 @@ jobs:
 
       - name: Testy kalkulatora PCR
         run: Rscript tests/test_pcr.R
+
+      - name: Testy diagnostyki
+        run: Rscript tests/test_diagnostyka.R

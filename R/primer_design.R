@@ -133,16 +133,22 @@ kandydaci <- function(szablon, strona, p) {
   seqs <- substring(szablon, s, k)
   if (strona == "R") seqs <- revcomp(seqs)
 
-  # Najpierw tanie filtry (GC, powtórzenia, koniec 3'), potem droższe (Tm)
+  # Najpierw tanie filtry (GC, powtórzenia, koniec 3'), potem droższe (Tm).
+  # Po drodze liczymy, ilu kandydatów odpada na którym warunku — to później tłumaczy brak wyników.
   gc <- 100 * (nchar(seqs) - nchar(gsub("[GC]", "", seqs))) / nchar(seqs)
   ost5 <- substring(seqs, nchar(seqs) - 4)
-  ok <- gc >= p$gc_min & gc <= p$gc_max &
-    !grepl("A{5}|C{5}|G{5}|T{5}", seqs) &
-    nchar(gsub("[^GC]", "", ost5)) <= 3
+  f_gc <- gc >= p$gc_min & gc <= p$gc_max
+  f_powt <- !grepl("A{5}|C{5}|G{5}|T{5}", seqs)
+  f_koniec <- nchar(gsub("[^GC]", "", ost5)) <= 3
+  etapy <- c(wszystkie = length(seqs), po_gc = sum(f_gc), po_powtorzeniach = sum(f_gc & f_powt),
+             po_koncu_3 = sum(f_gc & f_powt & f_koniec))
+  ok <- f_gc & f_powt & f_koniec
   d <- ocen_startery(seqs[ok], s[ok], k[ok], p)
-  if (!nrow(d)) return(d)
-  d <- d[d$tm >= p$tm_min & d$tm <= p$tm_max, ]
-  d$kara <- kara(d, p)
+  if (nrow(d)) {
+    d <- d[d$tm >= p$tm_min & d$tm <= p$tm_max, ]
+    if (nrow(d)) d$kara <- kara(d, p)
+  }
+  attr(d, "etapy") <- c(etapy, po_tm = nrow(d))
   d
 }
 
@@ -209,7 +215,14 @@ zaprojektuj_startery <- function(wejscie, ...) {
 
   f <- kandydaci(szablon, "F", p)
   r <- kandydaci(szablon, "R", p)
-  if (!nrow(f) || !nrow(r)) { message("Brak starterów spełniających kryteria."); return(data.frame()) }
+  diag <- list(F = attr(f, "etapy"), R = attr(r, "etapy"),
+               par_po_dlugosci = 0L, par_po_tm = 0L, par_po_eksonach = 0L,
+               par_po_pojedynczych = 0L, par_po_izoformach = if (identical(p$izo_tryb, "wszystkie")) 0L else NA_integer_,
+               par_po_strukturach = 0L, tryb_izo = identical(p$izo_tryb, "wszystkie"))
+  pusto <- function(tekst) { message(tekst); d <- data.frame(); attr(d, "diagnostyka") <- diag; d }
+  if (!nrow(f) || !nrow(r)) return(pusto(sprintf(
+    "Brak pojedynczych starterów spełniających kryteria (%s).",
+    paste(c(if (!nrow(f)) "forward", if (!nrow(r)) "reverse"), collapse = " i "))))
 
   # Tryb "wszystkie izoformy": starter musi występować (dokładnie) w każdej izoformie.
   # Wynik sprawdzenia pamiętamy dla każdej sekwencji, bo te same startery wracają w wielu parach.
@@ -225,10 +238,9 @@ zaprojektuj_startery <- function(wejscie, ...) {
   if (tryb_izo) {
     f <- f[vapply(f$seq, w_izo, TRUE, "F", USE.NAMES = FALSE), ]
     r <- r[vapply(r$seq, w_izo, TRUE, "R", USE.NAMES = FALSE), ]
-    if (!nrow(f) || !nrow(r)) {
-      message("Żaden starter nie leży w fragmencie wspólnym dla wszystkich izoform.")
-      return(data.frame())
-    }
+    diag$F_w_izoformach <- nrow(f); diag$R_w_izoformach <- nrow(r)
+    if (!nrow(f) || !nrow(r))
+      return(pusto("Żaden starter nie leży w odcinku wspólnym dla wszystkich izoform."))
   }
 
   # Wszystkie pary o poprawnej długości produktu i zbliżonych Tm
@@ -236,6 +248,7 @@ zaprojektuj_startery <- function(wejscie, ...) {
   # Starter "na złączu": granica leży wewnątrz startera, z >= zl_min5 zasadami po stronie 5' i >= zl_min3 po stronie 3'
   f$zl <- zlacze_w(Z, f$start + p$zl_min5 - 1L, f$koniec - p$zl_min3)
   r$zl <- zlacze_w(Z, r$start + p$zl_min3 - 1L, r$koniec - p$zl_min5)
+  licz <- new.env(); licz$dlugosc <- 0L; licz$tm <- 0L; licz$eksony <- 0L
   spelnia_eksony <- function(i, j) switch(p$exon_tryb,
     miedzy = zlacze_w(Z, rep(f$koniec[i], length(j)), r$start[j] - 1L),
     na_zlaczu = f$zl[i] | r$zl[j],
@@ -245,9 +258,12 @@ zaprojektuj_startery <- function(wejscie, ...) {
     b <- findInterval(f$start[i] + p$produkt[2] - 1, r$koniec)
     if (a > b) return(NULL)
     j <- a:b
+    licz$dlugosc <- licz$dlugosc + length(j)
     j <- j[r$start[j] > f$koniec[i] & abs(r$tm[j] - f$tm[i]) <= p$tm_roznica]
+    licz$tm <- licz$tm + length(j)
     if (!length(j)) return(NULL)
     j <- j[spelnia_eksony(i, j)]
+    licz$eksony <- licz$eksony + length(j)
     if (!length(j)) return(NULL)
     wynik <- f$kara[i] + r$kara[j] + abs(r$tm[j] - f$tm[i])
     if (p$preferuj_3) wynik <- wynik + 5 * (nchar(szablon) - r$koniec[j]) / nchar(szablon)
@@ -255,7 +271,11 @@ zaprojektuj_startery <- function(wejscie, ...) {
     cbind(i = i, j = j[naj], wynik = wynik[naj])
   })
   pary <- do.call(rbind, pary)
-  if (is.null(pary)) { message("Brak par spełniających kryteria."); return(data.frame()) }
+  diag$par_po_dlugosci <- licz$dlugosc; diag$par_po_tm <- licz$tm; diag$par_po_eksonach <- licz$eksony
+  if (is.null(pary)) return(pusto(
+    if (licz$dlugosc == 0) "Żadna para nie mieści się w podanej długości produktu."
+    else if (licz$tm == 0) "Pary mieszczą się w długości produktu, ale różnica Tm jest za duża."
+    else "Żadna para nie spełnia warunku granic eksonów."))
   pary <- pary[order(pary[, "wynik"]), , drop = FALSE]
 
   # Od najlepszej pary: sprawdź struktury drugorzędowe i pomiń prawie identyczne pary
@@ -270,7 +290,11 @@ zaprojektuj_startery <- function(wejscie, ...) {
     x <- f[pary[w, "i"], ]; y <- r[pary[w, "j"], ]
     if (any(abs(fs - x$start) < 10 & abs(rs - y$koniec) < 10)) next
     if (!dobry(x$seq, p$wlasny_f) || !dobry(y$seq, p$wlasny_r)) next
-    if (tryb_izo && anyNA(produkty_w_izoformach(x$seq, y$seq, izo))) next   # musi dać produkt w każdej izoformie
+    diag$par_po_pojedynczych <- diag$par_po_pojedynczych + 1L
+    if (tryb_izo) {
+      if (anyNA(produkty_w_izoformach(x$seq, y$seq, izo))) next   # musi dać produkt w każdej izoformie
+      diag$par_po_izoformach <- diag$par_po_izoformach + 1L
+    }
     if (max_komplementarnosc(x$seq, y$seq, TRUE) >= 4 || max_komplementarnosc(x$seq, y$seq) >= 8) next
     fs <- c(fs, x$start); rs <- c(rs, y$koniec)
     wybrane[[length(wybrane) + 1]] <- data.frame(
@@ -282,12 +306,12 @@ zaprojektuj_startery <- function(wejscie, ...) {
       kara = round(unname(pary[w, "wynik"]), 2))
     if (length(wybrane) >= p$ile) break
   }
-  if (!length(wybrane)) {
-    message(if (tryb_izo) "Żadna para nie spełnia warunków (izoformy, dimery lub spinki)."
-            else "Wszystkie pary odpadły na dimerach/spinkach.")
-    return(data.frame())
-  }
+  diag$par_po_strukturach <- length(wybrane)
+  if (!length(wybrane)) return(pusto(
+    if (tryb_izo && isTRUE(diag$par_po_izoformach == 0)) "Żadna para nie daje produktu we wszystkich izoformach."
+    else "Wszystkie pary odpadły na dimerach lub spinkach."))
   w <- do.call(rbind, wybrane)
   if (!is.null(izo)) w <- dodaj_izoformy(w, izo)
+  attr(w, "diagnostyka") <- diag
   w
 }

@@ -327,6 +327,44 @@ starter_ui <- function(nazwa, klasa, ogon, seq, tm, tm_pelny, gc, poz) {
     div(class = "opis", sprintf("%s, GC %.1f%%, %d nt, %s", tm_txt, gc, nchar(seq), poz)))
 }
 
+# Gdy nie ma żadnej pary: pokazujemy, na którym warunku odpadli kandydaci, i co poluzować.
+lejek <- function(d) {
+  if (is.null(d)) return(NULL)
+  wiersz <- function(etykieta, ile) tags$tr(tags$td(etykieta), tags$td(ile))
+  et <- function(x, k) if (is.null(x) || is.na(x[k])) 0L else as.integer(x[k])
+  tabela <- tags$table(class = "tab",
+    tags$thead(tags$tr(tags$th("Etap"), tags$th("Ile zostało"))),
+    tags$tbody(
+      wiersz("Możliwe startery F (wszystkie odcinki)", et(d$F, "wszystkie")),
+      wiersz("F po warunku GC", et(d$F, "po_gc")),
+      wiersz("F po odrzuceniu powtórzeń (5 takich samych zasad)", et(d$F, "po_powtorzeniach")),
+      wiersz("F po warunku na końcu 3'", et(d$F, "po_koncu_3")),
+      wiersz("F po warunku Tm", et(d$F, "po_tm")),
+      wiersz("Startery R po wszystkich warunkach", et(d$R, "po_tm")),
+      if (isTRUE(d$tryb_izo)) wiersz("Startery F obecne we wszystkich izoformach", d$F_w_izoformach),
+      if (isTRUE(d$tryb_izo)) wiersz("Startery R obecne we wszystkich izoformach", d$R_w_izoformach),
+      wiersz("Pary mieszczące się w długości produktu", d$par_po_dlugosci),
+      wiersz("Pary po warunku różnicy Tm", d$par_po_tm),
+      wiersz("Pary po warunku granic eksonów", d$par_po_eksonach),
+      wiersz("Pary z dobrymi pojedynczymi starterami (bez spinek i self-dimerów)", d$par_po_pojedynczych),
+      if (isTRUE(d$tryb_izo)) wiersz("Pary dające produkt we wszystkich izoformach", d$par_po_izoformach),
+      wiersz("Pary bez dimeru F+R", d$par_po_strukturach)))
+  rada <- if (et(d$F, "po_gc") == 0 || et(d$R, "po_gc") == 0)
+      "Wszystko odpadło na zawartości GC — poszerz zakres GC min/max."
+    else if (et(d$F, "po_tm") == 0 || et(d$R, "po_tm") == 0)
+      "Wszystko odpadło na temperaturze topnienia — poszerz zakres Tm min/max albo zakres długości startera."
+    else if (d$par_po_dlugosci == 0)
+      "Startery są, ale żadna para nie mieści się w podanej długości produktu — poszerz zakres produktu."
+    else if (d$par_po_tm == 0)
+      "Pary są, ale różnią się za bardzo temperaturą topnienia — zwiększ maksymalną różnicę Tm."
+    else if (d$par_po_eksonach == 0)
+      "Pary odpadły na warunku granic eksonów — zmień tryb eksonów na „Bez ograniczeń”."
+    else if (isTRUE(d$tryb_izo) && isTRUE(d$par_po_izoformach == 0))
+      "Pary odpadły na warunku izoform — wybierz „Pokaż, które izoformy daje para” zamiast wymagania produktu w każdej."
+    else "Pary odpadły na dimerach lub spinkach — spróbuj innego fragmentu matrycy albo innej długości produktu."
+  div(tags$details(tags$summary("Dlaczego nic nie znaleziono?"), tabela), div(class = "uwaga", rada))
+}
+
 czas_mmss <- function(sek) sprintf("%d:%02d", sek %/% 60, sek %% 60)
 
 # Panel BLAST przy wybranej parze: przycisk, stan oczekiwania albo wynik
@@ -568,7 +606,8 @@ server <- function(input, output, session) {
       if (nrow(w)) w <- dodaj_ogony(w, ogon_f, ogon_r, p)
       enz <- unique(c(input$enz_f, input$enz_r)); enz <- enz[nzchar(enz)]
       list(w = w, szablon = szablon, n = nchar(szablon), uwaga = uwaga, enz = enz, zl = zl,
-           akcesja = tr$nazwa, izo = if (!is.null(izo)) tabela_izoform(tr, inne))
+           akcesja = tr$nazwa, diag = attr(w, "diagnostyka"),
+           izo = if (!is.null(izo)) tabela_izoform(tr, inne))
     }, error = function(e) {
       tekst <- conditionMessage(e)
       if (grepl("cannot open", tekst))
@@ -583,8 +622,7 @@ server <- function(input, output, session) {
       "Podaj sekwencję i kliknij „Zaprojektuj startery”. Tu pojawi się mapka, szczegóły wybranej pary i lista par."))
     r <- wynik()
     if (!is.null(r$blad)) return(div(class = "panel zle", r$blad))
-    if (!nrow(r$w)) return(div(class = "panel", r$uwaga,
-      " Poszerz zakres Tm, GC lub długości produktu albo złagodź ograniczenia eksonów i izoform."))
+    if (!nrow(r$w)) return(div(class = "panel", div(class = "uwaga zle", r$uwaga), lejek(r$diag)))
     tagList(
       div(class = "mapa mapa-przewijana",
         div(class = "opis", paste("Matryca:", r$n, "pz. Kliknij wiersz, aby zobaczyć szczegóły pary.",
