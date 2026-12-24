@@ -399,16 +399,18 @@ rysunki_startera <- function(seq) {
 czas_mmss <- function(sek) sprintf("%d:%02d", sek %/% 60, sek %% 60)
 
 # Panel BLAST przy wybranej parze: przycisk, stan oczekiwania albo wynik
-blast_ui <- function(st, teraz) {
+blast_ui <- function(st, teraz, skad = "projekt") {
+  # panel pokazujemy tylko w tej zakładce, z której poszło zapytanie
+  if (!is.null(st) && !identical(if (is.null(st$skad)) "projekt" else st$skad, skad)) return(NULL)
   naglowek <- div(class = "opis", tags$b(tlumacz("ui_blast_naglowek")))
-  if (is.null(st)) return(div(class = "blast", naglowek,
-    div(class = "przyciski",
-      actionButton("blast_start", tlumacz("ui_blast_start"), class = "kopiuj"),
-      actionButton("blast_wznow", tlumacz("ui_blast_wznow"), class = "kopiuj"))))
+  przyciski_startu <- div(class = "przyciski",
+    actionButton(paste0("blast_start_", skad), tlumacz("ui_blast_start"), class = "kopiuj"),
+    actionButton(paste0("blast_wznow_", skad), tlumacz("ui_blast_wznow"), class = "kopiuj"))
+  if (is.null(st)) return(div(class = "blast", naglowek, przyciski_startu))
 
+  # Przy błędzie zostawiamy zwykłe przyciski, żeby dało się poprawić dane i od razu spróbować jeszcze raz.
   if (!is.null(st$blad))
-    return(div(class = "blast", naglowek, div(class = "uwaga zle", st$blad),
-      div(class = "przyciski", actionButton("blast_reset", tlumacz("ui_blast_ponow"), class = "kopiuj"))))
+    return(div(class = "blast", naglowek, div(class = "uwaga zle", st$blad), przyciski_startu))
 
   if (is.null(st$wynik)) {
     czeka <- as.integer(difftime(teraz, st$start, units = "secs"))
@@ -419,19 +421,22 @@ blast_ui <- function(st, teraz) {
         tlumacz("ui_blast_czeka3"),
         tags$br(), tlumacz("ui_blast_rid"), span(class = "rid", st$rid),
         tags$br(), tlumacz("ui_blast_wroc")),
-      div(class = "przyciski", actionButton("blast_reset", tlumacz("ui_blast_przerwij"), class = "kopiuj"))))
+      div(class = "przyciski", actionButton(paste0("blast_reset_", skad), tlumacz("ui_blast_przerwij"), class = "kopiuj"))))
   }
 
   w <- st$wynik
   naglowki <- div(class = "opis", tlumacz("ui_blast_para", st$forward, st$reverse, st$rid))
-  tresc <- if (!nrow(w)) div(class = "uwaga ok", podsumuj_blast(w))
-    else tagList(div(class = "uwaga zle", podsumuj_blast(w)),
+  zna_cel <- !is.na(st$akcesja)
+  tresc <- if (!nrow(w)) div(class = "uwaga ok", if (zna_cel) podsumuj_blast(w) else tlumacz("ui_blast_nic"))
+    else tagList(div(class = if (zna_cel) "uwaga zle" else "uwaga",
+                     if (zna_cel) podsumuj_blast(w) else tlumacz("ui_blast_znalezione", nrow(w))),
+                 if (!zna_cel) div(class = "opis", tlumacz("ui_blast_bez_celu")),
                  tabela_html(setNames(head(w, 25)[, c("sekwencja", "startery", "produkt_pz", "niedop")],
                                       c(tlumacz("ui_kol_sekwencja"), tlumacz("ui_kol_startery"), tlumacz("ui_produkt_kol"), tlumacz("ui_niedopasowania")))),
                  if (nrow(w) > 25) div(class = "opis", tlumacz("ui_blast_25z", nrow(w))))
   div(class = "blast", naglowek, naglowki, tresc,
       div(class = "opis", st$uwaga_zakres),
-      div(class = "przyciski", actionButton("blast_reset", tlumacz("ui_blast_inna"), class = "kopiuj")))
+      div(class = "przyciski", actionButton(paste0("blast_reset_", skad), tlumacz("ui_blast_inna"), class = "kopiuj")))
 }
 
 # Gdzie względem granic eksonów leży para (zl = pozycje ostatnich zasad eksonów)
@@ -518,37 +523,70 @@ server <- function(input, output, session) {
   blast <- reactiveVal(NULL)
   zegar_teraz <- function() { zegar(); Sys.time() }
   zegar <- reactiveTimer(5000)       # tylko do odliczania na ekranie
-  observeEvent(input$blast_reset, blast(NULL))
+  for (z in c("projekt", "sprawdz")) local({
+    zz <- z
+    observeEvent(input[[paste0("blast_reset_", zz)]], blast(NULL))
+    observeEvent(input[[paste0("blast_start_", zz)]], uruchom_blast())
+    observeEvent(input[[paste0("blast_wznow_", zz)]], showModal(modalDialog(
+      title = tlumacz("ui_blast_modal"),
+      textInput("blast_rid", tlumacz("ui_blast_rid_pole"), placeholder = "np. JSP7ZE0X016"),
+      footer = tagList(modalButton(tlumacz("ui_anuluj")), actionButton("blast_rid_ok", tlumacz("ui_sprawdz"))))))
+  })
 
-  zacznij_blast <- function(rid = NULL) {
+  # Startery podajemy wprost, dzięki czemu ten sam mechanizm obsługuje
+  # zaprojektowaną parę i parę wpisaną w zakładce "Sprawdź własne".
+  zacznij_blast <- function(f, r, produkt = NA_integer_, akcesja = NA_character_,
+                            skad = "projekt", rid = NULL) {
     J()
-    r <- wynik()
-    if (is.null(r) || !is.null(r$blad) || !nrow(r$w)) return()
-    i <- min(sel(), nrow(r$w)); x <- r$w[i, ]
     st <- list(rid = rid, start = Sys.time(), ostatnie = Sys.time() - 120,
-               forward = x$forward, reverse = x$reverse,
-               dl_f = nchar(x$forward), dl_r = nchar(x$reverse), produkt = x$produkt_pz,
-               akcesja = r$akcesja, baza = input$blast_baza, wynik = NULL, blad = NULL,
+               forward = f, reverse = r, skad = skad,
+               dl_f = nchar(f), dl_r = nchar(r), produkt = produkt,
+               akcesja = akcesja, baza = input$blast_baza, wynik = NULL, blad = NULL,
                uwaga_zakres = tlumacz("ui_blast_zakres", blast_bazy()[[input$blast_baza]],
                                       if (nzchar(input$blast_organizm))
                                         tlumacz("ui_blast_organizm_opis", blast_organizmy()[[input$blast_organizm]]) else ""))
     if (is.null(rid)) {
       st <- tryCatch({
-        o <- blast_wyslij(x$forward, x$reverse, input$blast_baza, input$blast_organizm, input$blast_email)
+        o <- blast_wyslij(f, r, input$blast_baza, input$blast_organizm, input$blast_email)
         modifyList(st, list(rid = o$rid))
       }, error = function(e) modifyList(st, list(blad = conditionMessage(e))))
     }
     blast(st)
   }
-  observeEvent(input$blast_start, zacznij_blast())
-  observeEvent(input$blast_wznow, showModal(modalDialog(
-    title = tlumacz("ui_blast_modal"),
-    textInput("blast_rid", tlumacz("ui_blast_rid_pole"), placeholder = "np. JSP7ZE0X016"),
-    footer = tagList(modalButton(tlumacz("ui_anuluj")), actionButton("blast_rid_ok", tlumacz("ui_sprawdz"))))))
+  # Skąd wziąć startery: z wybranej pary albo z pól w zakładce "Sprawdź własne"
+  blast_zrodlo <- function() {
+    if (identical(input$zakladka, "sprawdz")) {
+      f <- tryCatch(czysc_starter(input$chk_f, "forward"), error = function(e) NULL)
+      r <- tryCatch(czysc_starter(input$chk_r, "reverse"), error = function(e) NULL)
+      if (is.null(f) || is.null(r)) return(NULL)
+      # jeśli podano matrycę jako accession, umiemy odsiać produkt zamierzony
+      akc <- trimws(input$szablon2)
+      akc <- if (grepl(RE_ACCESSION, akc)) toupper(akc) else NA_character_
+      prod <- NA_integer_
+      if (!is.na(akc)) {
+        sp <- tryCatch(sprawdzenie(), error = function(e) NULL)
+        if (!is.null(sp) && is.null(sp$blad) && !is.null(sp$para) && !is.null(sp$para$produkty) &&
+            nrow(sp$para$produkty)) prod <- as.integer(sp$para$produkty$produkt_pz[1])
+      }
+      return(list(f = f, r = r, produkt = prod, akcesja = akc, skad = "sprawdz"))
+    }
+    w <- wynik()
+    if (is.null(w) || !is.null(w$blad) || !nrow(w$w)) return(NULL)
+    i <- min(sel(), nrow(w$w)); x <- w$w[i, ]
+    list(f = x$forward, r = x$reverse, produkt = x$produkt_pz, akcesja = w$akcesja, skad = "projekt")
+  }
+  uruchom_blast <- function(rid = NULL) {
+    J()
+    z <- blast_zrodlo()
+    if (is.null(z)) { blast(list(blad = tlumacz("ui_blast_brak_pary"), skad = input$zakladka)); return() }
+    zacznij_blast(z$f, z$r, z$produkt, z$akcesja, z$skad, rid)
+  }
+
+
   observeEvent(input$blast_rid_ok, {
     removeModal()
     rid <- toupper(trimws(input$blast_rid))
-    if (grepl("^[A-Z0-9_-]{5,}$", rid)) zacznij_blast(rid)
+    if (grepl("^[A-Z0-9_-]{5,}$", rid)) uruchom_blast(rid)
   })
 
   # Odpytywanie: NCBI prosi, by nie pytać o ten sam RID częściej niż raz na minutę
@@ -690,7 +728,7 @@ server <- function(input, output, session) {
         tags$button(tlumacz("ui_kopiuj_produkt"), class = "kopiuj", type = "button", onclick = "kopiuj(this)",
                     `data-seq` = sekwencja_produktu(r$szablon, x)),
         downloadButton("zamowienie", tlumacz("ui_pobierz_zamowienie"))),
-      blast_ui(blast(), zegar_teraz()))
+      blast_ui(blast(), zegar_teraz(), "projekt"))
   })
 
   output$csv <- downloadHandler("wyniki.csv",
@@ -887,7 +925,8 @@ server <- function(input, output, session) {
                          pa$produkty$niedop_f, pa$produkty$niedop_r),
               c(tlumacz("ui_kol_od"), tlumacz("ui_kol_do"), tlumacz("ui_dlugosc_pz"), tlumacz("ui_niedop_f"), tlumacz("ui_niedop_r"))))
           })
-      })
+      },
+      blast_ui(blast(), zegar_teraz(), "sprawdz"))
   })
 }
 

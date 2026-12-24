@@ -21,7 +21,7 @@ Projektowanie starterów PCR w R (base R + Shiny do aplikacji).
 - rysunki sklejeń (v0.8): pokazuje, w którym miejscu starter zwija się w spinkę albo skleja z drugim starterem, zamiast samego ostrzeżenia,
 - wyjaśnianie braku wyników (v0.7): gdy nie ma żadnej pary, aplikacja pokazuje, na którym warunku odpadli kandydaci, i podpowiada, co poluzować,
 - układ dopasowany do telefonu (v0.7): panel, mapka, tabele i widok sekwencji mieszczą się na wąskim ekranie,
-- specyficzność przez prawdziwy BLAST w NCBI (v0.6): wysłanie wybranej pary, wybór bazy i organizmu, odpytywanie w tle (aplikacja nie zamiera na czas oczekiwania), odbiór wyniku po numerze RID, lista produktów ubocznych z pominięciem produktu zamierzonego,
+- specyficzność przez prawdziwy BLAST w NCBI (v0.6, rozszerzone w v0.9 o zakładkę „Sprawdź własne"): wysłanie pary, wybór bazy i organizmu, odpytywanie w tle (aplikacja nie zamiera na czas oczekiwania), odbiór wyniku po numerze RID, lista produktów ubocznych z pominięciem produktu zamierzonego,
 - izoformy (v0.5): pobranie wszystkich transkryptów RefSeq genu z NCBI, informacja, w ilu izoformach para daje produkt (i jakiej długości), oraz tryb „tylko pary dające produkt w każdej izoformie".
 
 ## Skrypt

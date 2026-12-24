@@ -516,9 +516,6 @@ TEKSTY <- list(
   ui_blast_wznow = list(
     pl = "Mam już RID, sprawdź wynik",
     en = "I already have an RID, fetch the result"),
-  ui_blast_ponow = list(
-    pl = "Spróbuj jeszcze raz",
-    en = "Try again"),
   ui_blast_czeka = list(
     pl = "Zapytanie w kolejce NCBI od %s. ",
     en = "The query has been in the NCBI queue for %s. "),
@@ -909,5 +906,17 @@ TEKSTY <- list(
   ui_podsumowanie_mieszaniny = list(
     pl = "%s reakcji po %s µl, zapas %s%%, czyli mieszanina na %s reakcji.",
     en = "%s reactions of %s µl, %s%% excess, so a mix for %s reactions."),
+  ui_blast_brak_pary = list(
+    pl = "Najpierw podaj oba startery (albo zaprojektuj parę), zanim wyślesz je do BLAST.",
+    en = "Give both primers (or design a pair) before sending them to BLAST."),
+  ui_blast_znalezione = list(
+    pl = "Znalezione produkty: %d.",
+    en = "Products found: %d."),
+  ui_blast_nic = list(
+    pl = "Ta para nie daje żadnego produktu w przeszukanej bazie.",
+    en = "This pair gives no product in the database searched."),
+  ui_blast_bez_celu = list(
+    pl = "Nie podałeś matrycy jako numeru accession, więc nie wiem, który produkt jest zamierzony — lista zawiera wszystkie, także ten właściwy.",
+    en = "You did not give the template as an accession number, so the intended product is not known — the list includes all of them, the right one too."),
   jedn_min_s = list(pl = "%d min %d s", en = "%d min %d s")
 )

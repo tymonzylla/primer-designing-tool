@@ -94,3 +94,57 @@ stopifnot(nrow(odsiej_zamierzony(w, NA_character_, 337L)) == 2)
 stopifnot(grepl("^Brak produktów ubocznych", podsumuj_blast(odsiej_zamierzony(w[1, ], "NM_002046.7", 337L))))
 stopifnot(grepl("Produkty uboczne: 1", podsumuj_blast(odsiej_zamierzony(w, "NM_002046.7", 337L))))
 cat("Testy BLAST OK\n")
+
+# --- 6. BLAST z obu zakładek (poziom aplikacji) -------------------------------------------
+suppressMessages(library(shiny))
+source("app.R", local = TRUE)
+html <- function(x) paste(as.character(x), collapse = "")
+TAB_APP <- paste(c(
+  "F\tNM_002046.7\t100\t20\t0\t0\t1\t20\t75\t94\t2e-05\t40.1",
+  "R\tNM_002046.7\t100\t20\t0\t0\t1\t20\t411\t392\t2e-05\t40.1",
+  "F\tNM_777777.1\t95\t20\t1\t0\t1\t20\t50\t69\t3e-03\t34.2",
+  "R\tNM_777777.1\t95\t20\t1\t0\t1\t20\t300\t281\t3e-03\t34.2"), collapse = "\n")
+# W teście wynik jest gotowy od razu: odstęp między odpytaniami liczy się z zegara systemowego,
+# więc czekanie na drugie odpytanie oznaczałoby realną minutę przestoju.
+blast_pobierz <<- function(adres, limit_s = 90) {
+  if (grepl("CMD=Put", adres)) return("RID = TEST1234567\nRTOE = 9")
+  if (grepl("SearchInfo", adres)) return("Status=READY")
+  TAB_APP
+}
+seq_t <- paste(readLines("data/przyklad.fasta")[-1], collapse = "")
+wej <- list(zakladka = "sprawdz", wejscie = seq_t, zastosowanie = "pcr", baza = "",
+  enz_f = "", klamra_f = "", enz_r = "", klamra_r = "", enz_pokaz = NULL,
+  exon_tryb = "brak", zlacza_reczne = "", izo_tryb = "brak",
+  prod_min = 70, prod_max = 1000, tm_min = 57, tm_max = 63, tm_opt = 60, tm_roznica = 3,
+  dl_min = 18, dl_max = 25, dl_opt = 20, ile = 5, gc_min = 40, gc_max = 60,
+  zakres_f = "", zakres_r = "", wlasny_f = "", wlasny_r = "", preferuj_3 = FALSE,
+  na = 50, mg = 1.5, dntp = 0.6, oligo = 50, szablon2 = "", chk_f = "", chk_r = "",
+  blast_baza = "refseq_select_rna", blast_organizm = "9606", blast_email = "",
+  v_reakcji = 25, n_reakcji = 8, zapas = 10, cykli = 35, polimeraza = "taq",
+  pcr_z_pary = FALSE, pcr_ta = 55, pcr_produkt = 500, start = 0, sprawdz = 0)
+ustaw <- function(session, ...) do.call(session$setInputs, modifyList(wej, list(...), keep.null = TRUE))
+
+testServer(server, {
+  # bez obu starterów dostajemy czytelny komunikat, a przyciski startu zostają
+  ustaw(session, sprawdz = 1, chk_f = "CCATGGGGAAGGTGAAGGTC")
+  session$setInputs(blast_start_sprawdz = 1)
+  st <- blast()
+  stopifnot(!is.null(st$blad), grepl("oba startery", st$blad), st$skad == "sprawdz")
+  h <- html(output$sprawdzenie)
+  stopifnot(grepl("blast_start_sprawdz", h), !grepl("blast_start_projekt", h))   # bez duplikatu id
+  # z obiema starterami, bez matrycy: nie wiemy, co jest celem
+  ustaw(session, sprawdz = 2, chk_f = "CCATGGGGAAGGTGAAGGTC", chk_r = "AAATGAGCCCCAGCCTTCTC")
+  session$setInputs(blast_start_sprawdz = 2)
+  st <- blast()
+  stopifnot(is.null(st$blad), st$rid == "TEST1234567", is.na(st$akcesja), st$skad == "sprawdz")
+  for (i in 1:4) { session$elapse(6000); if (!is.null(blast()$wynik)) break }
+  st <- blast()
+  stopifnot(!is.null(st$wynik), nrow(st$wynik) == 2)          # nic nie odsiane: cel nieznany
+  h <- html(output$sprawdzenie)
+  stopifnot(grepl("Znalezione produkty: 2", h), grepl("nie wiem, który produkt", h),
+            grepl("NM_002046.7", h))
+  # panel nie pokazuje się w drugiej zakładce
+  stopifnot(!grepl("TEST1234567", html(output$wyniki)))
+  cat("  (zakładka sprawdzania: OK)\n")
+})
+cat("Testy BLAST w aplikacji OK\n")
