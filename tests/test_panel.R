@@ -239,6 +239,16 @@ stopifnot(length(wszystkie3) == 3, wybierz_transkrypt(wszystkie3)$nazwa == "NM_9
 # --- 6. cała zakładka --------------------------------------------------------------
 source("app.R", local = TRUE)
 pobierz_tekst <- makieta                  # app.R wczytało anotacje.R jeszcze raz
+
+# Jeden ekson to nie brak adnotacji. Rada "wpisz granice ręcznie" byłaby wtedy myląca,
+# bo granicy nie ma i nie będzie — trzeba powiedzieć, co zrobić zamiast tego.
+tr_jeden <- parsuj_rekord_gb(rekord_gb("NM_900004.1", "GEND", los(600, 71), 600, "9004"))
+stopifnot(nrow(tr_jeden$exony) == 1, length(tr_jeden$zlacza) == 0,
+          grepl("tylko jeden ekson", brak_granic(tr_jeden)),
+          grepl("DNaz", brak_granic(tr_jeden)))
+tr_zero <- parsuj_rekord_gb(rek_xm[[1]])
+stopifnot(nrow(tr_zero$exony) == 0, grepl("nie ma adnotacji", brak_granic(tr_zero)))
+stopifnot(length(parsuj_rekord_gb(rek_t[[1]])$zlacza) == 3)   # wieloeksonowy bez zmian
 domyslne_wej <- list(zakladka = "panel", panel_geny = "GENA\nGENB\nGENC",
   panel_prod_min = 70, panel_prod_max = 400, panel_rozrzut = 2, panel_qpcr = TRUE,
   panel_multipleks = FALSE, panel_roznica = PANEL_MIN_ROZNICA_PZ, organizm = "9606",

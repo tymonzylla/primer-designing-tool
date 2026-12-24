@@ -71,4 +71,5 @@ i żeby wstawki `%s` / `%d` zgadzały się w obu wersjach.
 - Kalkulator PCR podaje wyliczenia z podanych stężeń, a nie protokół producenta. Czasy, temperatury i stężenia trzeba sprawdzić w instrukcji swojej polimerazy.
 - Panel wielu genów sprawdza tylko swoje wnętrze: wspólną Ta, sklejenia między starterami i przyłączanie do transkryptów pozostałych genów z listy. Reszty transkryptomu to nie obejmuje — na to jest BLAST dla każdej pary osobno. Nie jest to też projektowanie multipleksu: panel zakłada, że każda para idzie do osobnej studzienki.
 - Gdy żadna para danego genu nie jest wolna od przyłączania do pozostałych genów panelu, aplikacja bierze najlepszą i wypisuje to w tabeli. Wtedy warto poszerzyć zakres długości produktu albo zaprojektować ten gen osobno.
+- Geny jednoeksonowe (np. `SOX2`, `JUN`) nie mają żadnej granicy eksonów, więc **nie da się** zaprojektować dla nich pary omijającej DNA genomowe — to ograniczenie biologii, nie narzędzia. Aplikacja mówi to wprost i podpowiada, co zrobić zamiast tego (DNaza + kontrola bez odwrotnej transkryptazy).
 - Wyniki przed zamówieniem starterów warto zweryfikować w Primer-BLAST.

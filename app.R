@@ -337,6 +337,14 @@ normalizuj_baze <- function(b) {
   b
 }
 
+# Dlaczego nie da się omijać DNA genomowego. Jeden ekson to nie to samo co brak adnotacji:
+# granicy po prostu nie ma i żadna para starterów jej nie ominie, więc rada "wpisz granice
+# ręcznie" byłaby wtedy myląca. Trzeba powiedzieć, co zrobić zamiast tego.
+brak_granic <- function(tr) {
+  jeden <- !is.null(tr$exony) && nrow(tr$exony) == 1
+  tlumacz(if (jeden) "ui_blad_jeden_ekson" else "ui_blad_bez_adn")
+}
+
 zlacza_z_pola <- function(x) {
   x <- trimws(x)
   if (!nzchar(x)) return(integer(0))
@@ -746,8 +754,7 @@ server <- function(input, output, session) {
         if (p$zakres_f[1] >= p$zakres_f[2] || p$zakres_r[1] >= p$zakres_r[2])
           stop(tlumacz("ui_blad_cds_pusty"))
       }
-      if (input$exon_tryb != "brak" && !length(zl))
-        stop(tlumacz("ui_blad_bez_adn"))
+      if (input$exon_tryb != "brak" && !length(zl)) stop(brak_granic(tr))
 
       # Izoformy genu z NCBI
       inne <- list(); izo <- NULL
@@ -1076,8 +1083,7 @@ server <- function(input, output, session) {
           res <- tryCatch({
             z <- transkrypt_z_wejscia(normalizuj_wejscie(nazwa), maks = 8, taxid = organizm())
             tr <- z$tr
-            if (isTRUE(input$panel_qpcr) && !length(tr$zlacza))
-              stop(tlumacz("ui_panel_bez_granic"), call. = FALSE)
+            if (isTRUE(input$panel_qpcr) && !length(tr$zlacza)) stop(brak_granic(tr), call. = FALSE)
             uwaga <- tlumacz("ui_brak_par")
             w <- withCallingHandlers(
               do.call(zaprojektuj_startery, c(list(tr$seq),

@@ -1100,9 +1100,9 @@ TEKSTY <- list(
   ui_panel_nic = list(
     pl = "Dla żadnego z podanych genów nie udało się zaprojektować pary.",
     en = "No pair could be designed for any of the genes you gave."),
-  ui_panel_bez_granic = list(
-    pl = "Rekord nie ma adnotacji eksonów, więc nie da się ominąć DNA genomowego.",
-    en = "The record has no exon annotation, so genomic DNA cannot be skipped."),
+  ui_blad_jeden_ekson = list(
+    pl = "Ten gen ma tylko jeden ekson, więc nie ma granicy do ominięcia i żadna para starterów nie odróżni tu cDNA od DNA genomowego. Zamiast tego potraktuj RNA DNazą i puść kontrolę bez odwrotnej transkryptazy.",
+    en = "This gene has only one exon, so there is no junction to skip and no primer pair can tell cDNA from genomic DNA here. Treat the RNA with DNase instead and run a no-reverse-transcriptase control."),
   ui_panel_uwaga = list(
     pl = "Przy wyborze par ważniejsze jest przyłączanie do cudzego transkryptu niż sklejenie z cudzym starterem: cDNA ze wszystkimi transkryptami trafia do każdej studzienki, a startery dwóch genów spotkają się dopiero w jednej probówce. Sprawdzane jest tylko wnętrze panelu — reszty transkryptomu to nie obejmuje, na to jest BLAST dla każdej pary osobno.",
     en = "When pairs are chosen, binding another transcript counts for more than sticking to another primer: the cDNA with every transcript goes into each well, while primers of two genes meet only in one tube. Only the inside of the panel is checked — the rest of the transcriptome is not covered, BLAST does that, one pair at a time."),
