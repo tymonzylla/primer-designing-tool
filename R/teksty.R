@@ -688,8 +688,8 @@ TEKSTY <- list(
     pl = "Kopiuj sekwencję produktu",
     en = "Copy the product sequence"),
   ui_pobierz_zamowienie = list(
-    pl = "Pobierz do zamówienia (CSV)",
-    en = "Download for ordering (CSV)"),
+    pl = "Pobierz parę %d do zamówienia (CSV)",
+    en = "Download pair %d for ordering (CSV)"),
   ui_produkt_z_ogonami = list(
     pl = "produkt %d pz (z ogonami %d pz)",
     en = "product %d bp (with tails %d bp)"),
@@ -984,9 +984,12 @@ TEKSTY <- list(
   ui_izo_bez_produktu = list(
     pl = "brak produktu",
     en = "no product"),
+  ui_ta_zakres = list(
+    pl = "Temperatura przyłączania: zrób gradient w zakresie %.1f–%.1f °C",
+    en = "Annealing temperature: run a gradient over %.1f–%.1f °C"),
   ui_ta_korekta = list(
-    pl = "Wybrałeś polimerazę korygującą, a reguła „niższe Tm − 5 °C” jest regułą dla Taq. NEB dla Q5 liczy Tm własnym modelem i zaleca Ta ≈ Tm + 3 °C, więc ta liczba jest dla Ciebie tylko punktem wyjścia — zrób gradient albo sprawdź w kalkulatorze producenta.",
-    en = "You chose a proofreading polymerase, and the “lower Tm − 5 °C” rule is a rule for Taq. For Q5, NEB computes Tm with its own model and recommends Ta ≈ Tm + 3 °C, so this number is only a starting point for you — run a gradient or check the manufacturer's calculator."),
+    pl = "Dolna granica tego zakresu to reguła dla Taq (niższe Tm − 5 °C), górna to reguła NEB dla Q5 (Tm + 3 °C). NEB liczy jednak Tm własnym modelem, nie naszym, więc jednej liczby stąd nie wyciągniemy — i dlatego podajemy zakres zamiast udawać dokładność, której nie ma.",
+    en = "The bottom of this range is the Taq rule (lower Tm − 5 °C), the top is NEB's rule for Q5 (Tm + 3 °C). NEB computes Tm with its own model, not ours, so a single number cannot be derived — which is why a range is given instead of pretending to a precision that is not there."),
   ui_rozl_tytul = list(
     pl = "Połączenie z serwerem zostało przerwane",
     en = "The connection to the server was closed"),

@@ -114,6 +114,11 @@ domyslne <- function() list(
   # dla dimerów obejmujących koniec 3' trzymamy ostrzejszy próg, bo tylko te polimeraza
   # wydłuża i zamienia w produkt uboczny. Próg spinki jest nasz roboczy.
   dg_dimer_max = -9, dg_dimer3_max = -5, dg_spinka_max = -3,
+  # Gdy znamy granice eksonów, para bez granicy w produkcie powieli także DNA genomowe.
+  # Przy równej reszcie jest więc gorsza. Kara jest mała celowo: ma rozstrzygać remisy
+  # (a te zdarzają się często, bo oceny wielu par wychodzą identyczne), a nie wywracać
+  # ranking do góry nogami, bo przy klonowaniu z plazmidu granice nie mają znaczenia.
+  kara_bez_zlacza = 0.3,
   # v0.5: granice eksonów = pozycje ostatniej zasady każdego eksonu (oprócz ostatniego)
   zlacza = NULL, exon_tryb = "brak",           # "brak", "miedzy" (granica między starterami), "na_zlaczu" (starter obejmuje granicę)
   zl_min5 = 7, zl_min3 = 4,                    # ile zasad startera po stronie 5' i 3' granicy (jak w Primer-BLAST)
@@ -336,6 +341,9 @@ zaprojektuj_startery <- function(wejscie, ...) {
     if (!length(j)) return(NULL)
     wynik <- f$kara[i] + r$kara[j] + abs(r$tm[j] - f$tm[i])
     if (p$preferuj_3) wynik <- wynik + 5 * (nchar(szablon) - r$koniec[j]) / nchar(szablon)
+    if (length(Z) && p$kara_bez_zlacza > 0)
+      wynik <- wynik + p$kara_bez_zlacza *
+        !zlacze_w(Z, rep(f$start[i], length(j)), r$koniec[j] - 1L)
     naj <- head(order(wynik), 50)
     cbind(i = i, j = j[naj], wynik = wynik[naj])
   })
@@ -381,6 +389,11 @@ zaprojektuj_startery <- function(wejscie, ...) {
     if (tryb_izo && isTRUE(diag$par_po_izoformach == 0)) tlumacz("brak_izoformy")
     else tlumacz("brak_struktury")))
   w <- do.call(rbind, wybrane)
+  # Ile granic eksonów leży w produkcie. Zero znaczy, że para powieli także DNA genomowe.
+  # Liczymy to w silniku, a nie w interfejsie, żeby panel wielu genów też mógł to pokazać.
+  if (length(Z))
+    w$zlacza_miedzy <- vapply(seq_len(nrow(w)),
+      function(i) sum(Z >= w$start_f[i] & Z < w$koniec_r[i]), 0L)
   if (!is.null(izo)) w <- dodaj_izoformy(w, izo)
   attr(w, "diagnostyka") <- diag
   w

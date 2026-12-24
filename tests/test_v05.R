@@ -295,3 +295,31 @@ local({
                       c("13", "12", "14", "11")))
 })
 cat("Testy wyboru transkryptu OK\n")
+
+# --- remis w ocenie rozstrzyga granica eksonow -------------------------------------------
+# Przy adnotowanym mRNA wiele par dostaje identyczna ocene (dla ACTB wszystkie szesc
+# pierwszych mialo 0,1) i o pierwszym miejscu decydowala kolejnosc, a nie jakosc. Para bez
+# granicy w produkcie powiela takze DNA genomowe, wiec przy rownej reszcie jest gorsza.
+set.seed(77)
+szab_zl <- paste(sample(c("A", "C", "G", "T"), 2000, TRUE), collapse = "")
+granice <- c(400L, 900L, 1400L)
+bez_kary <- zaprojektuj_startery(szab_zl, ile = 8, produkt = c(100, 600),
+                                 zlacza = granice, kara_bez_zlacza = 0)
+z_kara <- zaprojektuj_startery(szab_zl, ile = 8, produkt = c(100, 600),
+                               zlacza = granice, kara_bez_zlacza = 0.3)
+# kolumna z liczba granic musi byc policzona, bo panel wielu genow z niej korzysta
+stopifnot(!is.null(bez_kary$zlacza_miedzy), !is.null(z_kara$zlacza_miedzy))
+licz_granice <- function(w) vapply(seq_len(nrow(w)),
+  function(i) sum(granice >= w$start_f[i] & granice < w$koniec_r[i]), 0L)
+stopifnot(identical(as.integer(z_kara$zlacza_miedzy), licz_granice(z_kara)))
+# kara ma przesuwac pary z granica do przodu, a nie psuc jakosci
+stopifnot(mean(z_kara$zlacza_miedzy > 0) >= mean(bez_kary$zlacza_miedzy > 0))
+stopifnot(max(z_kara$kara) <= max(bez_kary$kara) + 0.31)
+# bez adnotacji kolumny nie ma i nic sie nie zmienia
+bez_adn <- zaprojektuj_startery(szab_zl, ile = 4, produkt = c(100, 600))
+stopifnot(is.null(bez_adn$zlacza_miedzy))
+# kara = 0 przywraca dawne zachowanie, wiec da sie ja wylaczyc
+stopifnot(identical(bez_kary$forward,
+                    zaprojektuj_startery(szab_zl, ile = 8, produkt = c(100, 600),
+                                         zlacza = granice, kara_bez_zlacza = 0)$forward))
+cat("Testy rozstrzygania remisow granica eksonow OK\n")

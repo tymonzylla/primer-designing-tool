@@ -672,7 +672,7 @@ opis_izo <- function(x, pelny = FALSE) {
 # Sortowalna tabela porównawcza wszystkich par; kliknięcie nagłówka sortuje, kliknięcie wiersza wybiera parę
 # Tm i GC obu starterów trzymamy w jednej kolumnie ("60.0 / 59.8"). Osobne kolumny rozpychały
 # tabelę poza kartę, a różnicę Tm i tak pokazuje osobna kolumna ΔTm.
-tabela_porownawcza <- function(w, zl = integer(0)) {
+tabela_porownawcza <- function(w, zl = integer(0), polimeraza = "taq") {
   # tel = FALSE: kolumna znika na telefonie. Chowamy to, co da się odczytać skądinąd
   # (ΔTm z dwóch Tm obok) albo co jest liczbą pomocniczą, a nie wynikiem.
   kolumna <- function(etykieta, tresc, sortuj_po = tresc, seq = FALSE, tel = TRUE)
@@ -687,7 +687,8 @@ tabela_porownawcza <- function(w, zl = integer(0)) {
     kolumna("ΔTm", function(x, i) round(abs(x$tm_f - x$tm_r), 1), tel = FALSE),
     kolumna(tlumacz("ui_kol_gc_fr"), function(x, i) sprintf("%.0f / %.0f", x$gc_f, x$gc_r),
             function(x, i) x$gc_f),
-    kolumna("Ta", function(x, i) x$ta))
+    kolumna("Ta", function(x, i) ta_tekst(x$tm_f, x$tm_r, polimeraza),
+            function(x, i) x$ta))
   # Para bez granicy eksonów między starterami powiela także DNA genomowe. Do wersji 1.0
   # mówiła o tym dopiero karta wybranej pary, więc taka para mogła stać na pierwszym miejscu
   # tabeli bez żadnego znaku ostrzegawczego.
@@ -1035,7 +1036,7 @@ server <- function(input, output, session) {
           tags$details(tags$summary(tlumacz("ui_izoformy_genu", nrow(r$izo))), tabela_html(r$izo))
         else tagList(tags$b(tlumacz("ui_izoformy_genu", nrow(r$izo))), tabela_html(r$izo))),
       downloadButton("csv", tlumacz("ui_pobierz_csv")),
-      tabela_porownawcza(r$w, r$zl),
+      tabela_porownawcza(r$w, r$zl, if (is.null(input$polimeraza)) "taq" else input$polimeraza),
       uiOutput("szczegoly"))
   })
 
@@ -1062,12 +1063,13 @@ server <- function(input, output, session) {
         div(
           starter_ui("Forward", "", x$ogon_f, x$forward, x$tm_f, x$tm_f_pelny, x$gc_f, paste(tlumacz("ui_od_pozycji"), x$start_f)),
           starter_ui("Reverse", "rev", x$ogon_r, x$reverse, x$tm_r, x$tm_r_pelny, x$gc_r, paste(tlumacz("ui_do_pozycji"), x$koniec_r)),
-          div(class = "opis", tlumacz("ui_ta_opis", x$ta)),
-          # Reguła "niższe Tm − 5 °C" jest regułą dla Taq. Dla polimeraz korygujących
-          # producenci liczą Tm własnym modelem i podają własną regułę, więc podana tu
-          # liczba jest dla nich tylko punktem wyjścia do gradientu.
+          # Dla Taq jedna liczba z reguły kciuka, dla polimerazy korygującej zakres między
+          # regułą dla Taq a regułą NEB — bo ta druga odnosi się do ich modelu Tm, nie naszego.
           if (identical(input$polimeraza, "korekta"))
-            div(class = "uwaga", tlumacz("ui_ta_korekta")),
+            tagList(div(class = "opis", tlumacz("ui_ta_zakres",
+                                                ta_dolne(x$tm_f, x$tm_r), ta_gorne(x$tm_f, x$tm_r))),
+                    div(class = "uwaga", tlumacz("ui_ta_korekta")))
+          else div(class = "opis", tlumacz("ui_ta_opis", x$ta)),
           ostrz,
           opis_zlacz(x, r$zl), opis_izo(x, pelny = TRUE),
           div(class = "uwaga",
@@ -1086,7 +1088,8 @@ server <- function(input, output, session) {
       div(class = "przyciski",
         tags$button(tlumacz("ui_kopiuj_produkt"), class = "kopiuj", type = "button", onclick = "kopiuj(this)",
                     `data-seq` = sekwencja_produktu(r$szablon, x)),
-        downloadButton("zamowienie", tlumacz("ui_pobierz_zamowienie"))),
+        # Plik niesie wybrana pare, nie wszystkie - numer w nazwie przycisku mowi to wprost
+        downloadButton("zamowienie", tlumacz("ui_pobierz_zamowienie", i))),
       blast_ui(blast(), zegar_teraz(), "projekt"))
   })
 
@@ -1426,11 +1429,24 @@ server <- function(input, output, session) {
         tags$b(tlumacz(if (isTRUE(r$multipleks)) "ui_panel_naglowek_mux" else "ui_panel_naglowek")),
         div(class = "uwaga ok", tlumacz("ui_panel_podsumowanie", nrow(w), r$razem, r$ta, r$rozrzut)),
         if (r$zmienione > 0) div(class = "opis", tlumacz("ui_panel_zmienione", r$zmienione)),
-        div(class = "por-wrap", tabela_html(setNames(
-          data.frame(w$gen, w$transkrypt, w$produkt_pz, w$forward, w$reverse,
-                     sprintf("%.1f / %.1f", w$tm_f, w$tm_r), w$ta, stringsAsFactors = FALSE),
-          c(tlumacz("ui_panel_kol_gen"), tlumacz("ui_kol_transkrypt"), tlumacz("ui_produkt_kol"),
-            "Forward", "Reverse", tlumacz("ui_kol_tm_fr"), "Ta")))),
+        # Kolumna granic eksonów pojawia się, gdy silnik je znał. Bez niej przy zaznaczonym
+        # "qPCR: omijać DNA genomowe" nie było po wyniku widać, czy pary faktycznie
+        # przechodzą przez granicę.
+        local({
+          pol <- if (is.null(input$polimeraza)) "taq" else input$polimeraza
+          d <- data.frame(w$gen, w$transkrypt, w$produkt_pz, w$forward, w$reverse,
+                          sprintf("%.1f / %.1f", w$tm_f, w$tm_r),
+                          ta_tekst(w$tm_f, w$tm_r, pol), stringsAsFactors = FALSE)
+          n <- c(tlumacz("ui_panel_kol_gen"), tlumacz("ui_kol_transkrypt"), tlumacz("ui_produkt_kol"),
+                 "Forward", "Reverse", tlumacz("ui_kol_tm_fr"), "Ta")
+          if (!is.null(w$zlacza_miedzy) && !all(is.na(w$zlacza_miedzy))) {
+            d <- cbind(d, ifelse(is.na(w$zlacza_miedzy), "?",
+                                 ifelse(w$zlacza_miedzy == 0L, tlumacz("ui_granice_gdna"),
+                                        as.character(w$zlacza_miedzy))))
+            n <- c(n, tlumacz("ui_granice"))
+          }
+          div(class = "por-wrap", tabela_html(setNames(d, n)))
+        }),
         # w multipleksie wszystko leci jedną ścieżką, więc żel od razu pokazuje, czy prążki
         # da się rozdzielić; przy jednej parze na studzienkę nie miałby sensu
         if (isTRUE(r$multipleks)) div(class = "zel zel-panelu",

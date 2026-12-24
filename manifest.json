@@ -931,22 +931,22 @@
       "checksum": "d28f7278bb0d298e6213dabf8f51f1c0"
     },
     "R/pcr.R": {
-      "checksum": "506406e7551fd4dcf1a625db8915e458"
+      "checksum": "cb71ba37fcda3c6ee8e30d74c3f019f0"
     },
     "R/primer_design.R": {
-      "checksum": "a3ae0f783ff6bb4697c094ba9398eed3"
+      "checksum": "e69ae57dcc1a64cb6952966f0cd1d254"
     },
     "R/specificity.R": {
       "checksum": "aee2dccaee11c25c604118c81082e78c"
     },
     "R/teksty.R": {
-      "checksum": "feb12a78d46e6f7f3144e69e88506fa0"
+      "checksum": "551092c14373e468e8226b1e6f81de41"
     },
     "README.md": {
       "checksum": "b489b172da19b93ac4c7fd139e3f3e84"
     },
     "app.R": {
-      "checksum": "20b4a2559070dbbcf36746ba4451effd"
+      "checksum": "16b36be5f03fd682c92f2c87971ba40e"
     },
     "data/przyklad.fasta": {
       "checksum": "56d8cd10752074111c7cb1f1f6c2fb96"
@@ -997,7 +997,7 @@
       "checksum": "248f00cb8649eb5fb862f621f722e614"
     },
     "tests/test_v05.R": {
-      "checksum": "8249dd10bfb07ff5a50c43579241abc4"
+      "checksum": "c4041b46c9856b4160cde0722aa4e369"
     },
     "R/termodynamika.R": {
       "checksum": "29e7e9a666899d26534993280bf3b3f0"
