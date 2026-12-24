@@ -59,7 +59,7 @@ i żeby wstawki `%s` / `%d` zgadzały się w obu wersjach.
 - Starter jest uznany za obecny w izoformie, gdy pasuje do niej dokładnie (bez niedopasowań).
 - Stabilność końca 3′ to suma energii par sąsiednich zasad w ostatnich 5 zasadach, bez poprawek na końce i sole. Służy do porównywania starterów między sobą, a nie jako wartość bezwzględna.
 - Dimery i spinki oceniane uproszczoną metodą (ciągi komplementarnych zasad), nie termodynamicznie, i tylko dla części startera przyłączającej się do matrycy (bez ogona).
-- BLAST: trafienie liczy się jako miejsce startu, gdy dopasowanie obejmuje koniec 3′ startera i ma najwyżej 3 niedopasowania. Tabela BLAST nie podaje, gdzie leżą niedopasowania, więc ich rozmieszczenia przy końcu 3′ nie sprawdzamy — Primer-BLAST robi to dokładniej.
+- BLAST: trafienie liczy się jako miejsce startu, gdy dopasowanie obejmuje koniec 3′ startera i ma najwyżej 3 niedopasowania. Produkt musi też pomieścić oba startery w całości. Tabela BLAST nie podaje, gdzie leżą niedopasowania, więc ich rozmieszczenia przy końcu 3′ nie sprawdzamy — Primer-BLAST robi to dokładniej.
 - Publiczna kolejka BLAST w NCBI bywa wolna; pojedyncze zapytanie potrafi czekać kilkadziesiąt minut.
 - Kalkulator PCR podaje wyliczenia z podanych stężeń, a nie protokół producenta. Czasy, temperatury i stężenia trzeba sprawdzić w instrukcji swojej polimerazy.
 - Wyniki przed zamówieniem starterów warto zweryfikować w Primer-BLAST.

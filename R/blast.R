@@ -141,7 +141,10 @@ produkty_blast <- function(d, dl_f, dl_r, max_produkt = 4000, max_niedop = 3) {
     if (!nrow(lewe) || !nrow(prawe)) next
     g <- expand.grid(i = seq_len(nrow(lewe)), j = seq_len(nrow(prawe)))
     dl <- prawe$poczatek5[g$j] - lewe$poczatek5[g$i] + 1L
-    ok <- dl > 0 & dl <= max_produkt
+    # Produkt musi pomieścić oba startery w całości. Bez tego warunku wychodzą
+    # "produkty" krótsze od samych starterów, czyli takie, w których startery na siebie nachodzą.
+    min_dl <- ifelse(lewe$starter[g$i] == "F", dl_f, dl_r) + ifelse(prawe$starter[g$j] == "F", dl_f, dl_r)
+    ok <- dl >= min_dl & dl <= max_produkt
     if (!any(ok)) next
     g <- g[ok, , drop = FALSE]
     wynik[[length(wynik) + 1L]] <- data.frame(

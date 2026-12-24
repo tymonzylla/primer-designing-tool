@@ -148,3 +148,36 @@ testServer(server, {
   cat("  (zakładka sprawdzania: OK)\n")
 })
 cat("Testy BLAST w aplikacji OK\n")
+
+# --- 7. prawdziwa odpowiedź NCBI --------------------------------------------------------------
+# tests/dane/blast_odpowiedz.txt to wycinek autentycznej odpowiedzi BLAST z 24.12.2026
+# (startery GAPDH, baza refseq_select_rna). Pilnuje, żeby parser nie rozjechał się z formatem NCBI:
+# otoczka HTML, linie komentarza, nazwy zapytań "F"/"R" i dwanaście kolumn rozdzielonych tabulatorem.
+prawdziwa <- paste(readLines("tests/dane/blast_odpowiedz.txt", warn = FALSE), collapse = "\n")
+dp <- parsuj_tabular(prawdziwa)
+stopifnot(nrow(dp) == 12, identical(sort(unique(dp$starter)), c("F", "R")))
+stopifnot(!anyNA(dp$q_od), !anyNA(dp$s_od), !anyNA(dp$evalue), !anyNA(dp$tozsamosc))
+# otoczka HTML i komentarze nie trafiły do danych
+stopifnot(!any(grepl("PRE|QBlast|^#", dp$sekwencja)))
+# zamierzona para GAPDH: F na 75..94 (nić +), R na 411..392 (nić −)
+gf <- dp[dp$starter == "F" & dp$sekwencja == "NM_002046.7", ]
+gr <- dp[dp$starter == "R" & dp$sekwencja == "NM_002046.7", ]
+stopifnot(nrow(gf) == 1, nrow(gr) == 1, gf$s_od == 75, gf$s_do == 94, gr$s_od == 411, gr$s_do == 392,
+          gf$niedop == 0, gr$niedop == 0)
+wp <- produkty_blast(dp, 20L, 20L)
+stopifnot(nrow(wp) == 1, wp$sekwencja == "NM_002046.7", wp$produkt_pz == 337, wp$niedop == 0)
+stopifnot(nrow(odsiej_zamierzony(wp, "NM_002046.7", 337L)) == 0)
+
+# --- 8. produkt musi pomieścić oba startery ------------------------------------------------------
+# dwa miejsca startu tak blisko siebie, że startery by na siebie nachodziły: to nie jest produkt
+nachodzace <- parsuj_tabular(paste(
+  "F\tNM_9.1\t100\t20\t0\t0\t1\t20\t100\t119\t1e-5\t40",
+  "R\tNM_9.1\t100\t20\t0\t0\t1\t20\t114\t95\t1e-5\t40", sep = "\n"))
+stopifnot(nrow(produkty_blast(nachodzace, 20L, 20L)) == 0)
+# odsunięte o tyle, że oba się mieszczą: już jest produkt
+rozsuniete <- parsuj_tabular(paste(
+  "F\tNM_9.1\t100\t20\t0\t0\t1\t20\t100\t119\t1e-5\t40",
+  "R\tNM_9.1\t100\t20\t0\t0\t1\t20\t139\t120\t1e-5\t40", sep = "\n"))
+wr <- produkty_blast(rozsuniete, 20L, 20L)
+stopifnot(nrow(wr) == 1, wr$produkt_pz == 40)
+cat("Testy na prawdziwej odpowiedzi NCBI OK\n")

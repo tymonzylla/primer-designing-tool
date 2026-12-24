@@ -1,0 +1,26 @@
+<p><!--
+QBlastInfoBegin
+	Status=READY
+QBlastInfoEnd
+--><p>
+<PRE>
+# blastn
+# Iteration: 0
+# Query: F
+# RID: JSP7ZE0X016
+# Database: refseq_select_rna
+# Fields: query acc.ver, subject acc.ver, % identity, alignment length, mismatches, gap opens, q. start, q. end, s. start, s. end, evalue, bit score
+# 101 hits found
+F	NM_002046.7	100.000	20	0	0	1	20	75	94	0.003	37.4
+F	NM_024473.3	100.000	16	0	0	3	18	1481	1466	0.51	30.1
+F	NM_020385.4	94.444	18	1	0	3	20	167	184	1.8	29.2
+F	NM_002746.3	94.444	18	1	0	1	18	1062	1045	1.8	29.2
+F	NM_002746.3	93.333	15	0	1	4	18	1429	1416	916	20.2
+F	NM_002746.3	86.667	15	2	0	4	18	94	108	916	19.3
+R	NM_002046.7	100.000	20	0	0	1	20	411	392	0.003	37.4
+R	NM_001394060.2	95.000	20	1	0	1	20	407	388	0.15	32.8
+R	NM_017008.5	100.000	17	0	0	4	20	399	383	0.15	31.9
+R	XM_087638968.1	100.000	17	0	0	4	20	180	164	0.15	31.9
+R	XM_087574804.1	100.000	17	0	0	4	20	399	383	0.15	31.9
+R	XM_087616250.1	100.000	17	0	0	4	20	398	382	0.15	31.9
+</PRE>
