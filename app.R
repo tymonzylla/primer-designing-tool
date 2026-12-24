@@ -203,6 +203,7 @@ ui <- function(request) {
           tags$summary(tlumacz("ui_specyficznosc")),
           textInput("baza", tlumacz("ui_baza"), width = "100%",
                     placeholder = tlumacz("ui_baza_ph")),
+          div(class = "opis", tlumacz("ui_baza_opis")),
           div(class = "opis", tlumacz("ui_blast_opis1")),
           selectInput("blast_baza", tlumacz("ui_blast_baza"), width = "100%",
                       choices = setNames(names(blast_bazy()), unname(blast_bazy()))),
@@ -328,6 +329,26 @@ normalizuj_wejscie <- function(x) {
     stop(tlumacz("blad_genom"))
   if (grepl("^[A-Za-z]{1,2}_?[0-9]{5,}(\\.[0-9]+)?$", x)) x <- toupper(x)
   x
+}
+
+# Pole specyficzności przyjmuje numery accession i nazwy genów naraz. Nazwę trzeba najpierw
+# zamienić na transkrypt, bo NCBI nie zna "ACTG1" jako identyfikatora sekwencji. Dzięki temu
+# da się w sekundę sprawdzić paralog, zamiast czekać godzinami na BLAST.
+rozwin_baze <- function(b, taxid = "9606") {
+  if (is.null(b)) return(NULL)
+  czesci <- trimws(strsplit(b, ",")[[1]])
+  czesci <- czesci[nzchar(czesci)]
+  if (!length(czesci)) return(NULL)
+  sekw <- character(0)
+  for (x in czesci) {
+    if (wyglada_na_gen(x)) {
+      tr <- transkrypt_z_wejscia(x, maks = 8, taxid = taxid)$tr
+      sekw[[if (is.na(tr$nazwa)) x else tr$nazwa]] <- tr$seq
+    } else {
+      sekw <- c(sekw, wczytaj_baze(x))
+    }
+  }
+  sekw
 }
 
 normalizuj_baze <- function(b) {
@@ -771,7 +792,7 @@ server <- function(input, output, session) {
       uwaga <- tlumacz("ui_brak_par")
       w <- withCallingHandlers(
         if (is.null(baza)) do.call(zaprojektuj_startery, c(list(szablon), p))
-        else do.call(zaprojektuj_specyficzne, c(list(szablon, baza), p)),
+        else do.call(zaprojektuj_specyficzne, c(list(szablon, rozwin_baze(baza, organizm())), p)),
         message = function(m) { uwaga <<- conditionMessage(m); invokeRestart("muffleMessage") })
       if (nrow(w)) w <- dodaj_ogony(w, ogon_f, ogon_r, p)
       enz <- unique(c(input$enz_f, input$enz_r)); enz <- enz[nzchar(enz)]

@@ -26,3 +26,30 @@ stopifnot(!is.null(u), 60 %in% u$produkt_pz)
 u2 <- produkty_uboczne(p$forward, p$reverse, cel, c(odwrotnie = revcomp(krotszy)))
 stopifnot(60 %in% u2$produkt_pz)
 cat("Testy specyficzności OK\n")
+
+# --- specyficzność: wykrywanie i omijanie produktów ubocznych --------------------------
+# Paralog = cała matryca z jedną zmienioną zasadą w środku, więc jego produkt nie jest
+# identyczny z zamierzonym i musi zostać policzony jako uboczny.
+set.seed(5)
+los_s <- function(n) paste(sample(c("A", "C", "G", "T"), n, TRUE), collapse = "")
+szab_s <- los_s(900)
+zmien <- function(s, poz) {
+  z <- strsplit(s, "")[[1]]
+  z[poz] <- c(A = "C", C = "G", G = "T", T = "A")[[z[poz]]]
+  paste(z, collapse = "")
+}
+paralog_s <- zmien(szab_s, 450)
+ws <- zaprojektuj_specyficzne(szab_s, c(paralog = paralog_s), ile = 5, produkt = c(70, 400))
+stopifnot(nrow(ws) == 5, !is.null(ws$uboczne), any(ws$uboczne > 0),
+          !is.unsorted(ws$uboczne))                      # czyste pary idą pierwsze
+# wymuszony konflikt: w wąskim zakresie każda para trafia w paralog
+wk <- zaprojektuj_specyficzne(szab_s, c(paralog = paralog_s), ile = 5, produkt = c(70, 200),
+                              zakres_f = c(300, 400), zakres_r = c(480, 600))
+stopifnot(nrow(wk) > 0, all(wk$uboczne > 0))
+# identyczna kopia matrycy: zamierzony produkt rozpoznany, więc nie liczy się jako uboczny
+wk2 <- zaprojektuj_specyficzne(szab_s, c(kopia = szab_s), ile = 3, produkt = c(70, 400))
+stopifnot(all(wk2$uboczne == 0))
+# zupełnie obca sekwencja nie generuje fałszywych alarmów
+wk3 <- zaprojektuj_specyficzne(szab_s, c(obcy = los_s(900)), ile = 3, produkt = c(70, 400))
+stopifnot(all(wk3$uboczne == 0))
+cat("Testy specyficzności OK\n")

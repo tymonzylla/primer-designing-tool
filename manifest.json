@@ -937,16 +937,16 @@
       "checksum": "e3f2e437e65831996fb272038212dc1b"
     },
     "R/specificity.R": {
-      "checksum": "54affd9ecfba851b01dc58b9bc261100"
+      "checksum": "aee2dccaee11c25c604118c81082e78c"
     },
     "R/teksty.R": {
-      "checksum": "0bdf006b635bb1db0056fc9a660bf9fd"
+      "checksum": "757104e7eccc94d5b45ad052b4a0b801"
     },
     "README.md": {
       "checksum": "7299ca079dda8bdf0839e8966fbf1050"
     },
     "app.R": {
-      "checksum": "a0fc8ef3eef2fd8ef1efe81ed98e3c08"
+      "checksum": "fb0d0f07f07ad8c1314c7be648370d87"
     },
     "data/przyklad.fasta": {
       "checksum": "56d8cd10752074111c7cb1f1f6c2fb96"
@@ -961,7 +961,7 @@
       "checksum": "74fd339583f8900978b2ec2c05ea6889"
     },
     "tests/test.R": {
-      "checksum": "0246342794722f0d61fe0ebc25d830ac"
+      "checksum": "b4cc03f2d92ec0009d64f88748b34657"
     },
     "tests/test_app.R": {
       "checksum": "7db4c7faa3a44c3b8e7e76d0e2194200"
@@ -982,7 +982,7 @@
       "checksum": "58821d84847d9967ca223d8930d64450"
     },
     "tests/test_panel.R": {
-      "checksum": "0201ca608cafa61d8aa58c5c663aec59"
+      "checksum": "595fc3fda437327f42ac5a46afb43fc0"
     },
     "tests/test_pcr.R": {
       "checksum": "3455d6d332c09d5cb58b2f7e5fa142fd"

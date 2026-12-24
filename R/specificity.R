@@ -1,13 +1,19 @@
 # Uproszczony test specyficzności: szuka niechcianych produktów w podanej bazie sekwencji.
 
-# Baza: plik FASTA (może mieć wiele sekwencji) albo accession po przecinku
+# Baza: plik FASTA (może mieć wiele sekwencji), accession po przecinku albo gotowy,
+# nazwany wektor sekwencji — aplikacja sama zamienia nazwy genów na transkrypty.
 wczytaj_baze <- function(wejscie) {
+  if (!is.null(names(wejscie)))
+    return(vapply(wejscie, czysc_sekwencje, "", USE.NAMES = TRUE))
   if (file.exists(wejscie)) {
     linie <- readLines(wejscie, warn = FALSE)
   } else {
     url <- paste0("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi",
                   "?db=nuccore&rettype=fasta&retmode=text&id=", gsub(" ", "", wejscie))
-    linie <- readLines(url, warn = FALSE)
+    # przez wspólną funkcję, żeby obowiązywał odstęp między zapytaniami do NCBI
+    # i jedna ponowna próba; bez aplikacji (sam skrypt) zostaje zwykłe readLines
+    linie <- if (exists("pobierz_tekst", mode = "function")) pobierz_tekst(url)
+             else readLines(url, warn = FALSE)
   }
   linie <- linie[nzchar(trimws(linie))]
   if (!length(linie) || !startsWith(linie[1], ">")) stop(tlumacz("blad_baza_fasta"))

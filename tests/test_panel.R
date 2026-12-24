@@ -214,6 +214,12 @@ makieta <- function(url) {
              sprintf("<Link>\n<Id>%s</Id>\n</Link>", uid), "</LinkSetDb></LinkSet></eLinkResult>"))
   }
   id <- strsplit(sub("^.*[?&]id=", "", url), ",")[[1]]
+  if (grepl("rettype=fasta", url)) {          # inna ścieżka: baza specyficzności bierze FASTA
+    i <- match(id, sub("\\.[0-9]+$", "", geny_t$acc))
+    if (anyNA(i)) return("Error: nie ma takiego rekordu")
+    return(unlist(lapply(i, function(k) c(sprintf(">%s %s", geny_t$acc[k], geny_t$gen[k]),
+                                          seq_t[k])), use.names = FALSE))
+  }
   wszystkie <- c(rek_t, rek_xm)
   klucze <- c(geny_t$uid, przewidywane$uid)
   i <- match(id, klucze)
@@ -248,6 +254,19 @@ stopifnot(nrow(tr_jeden$exony) == 1, length(tr_jeden$zlacza) == 0,
           grepl("DNaz", brak_granic(tr_jeden)))
 tr_zero <- parsuj_rekord_gb(rek_xm[[1]])
 stopifnot(nrow(tr_zero$exony) == 0, grepl("nie ma adnotacji", brak_granic(tr_zero)))
+
+# Pole specyficzności przyjmuje nazwy genów, nie tylko numery accession. To najszybsza droga
+# do sprawdzenia paraloga: odpowiedź w sekundy zamiast godzin czekania na BLAST.
+b1 <- rozwin_baze("GENB", "9606")
+stopifnot(length(b1) == 1, names(b1) == "NM_900002.1", nchar(b1) == 600)
+b2 <- rozwin_baze("GENB, NM_900003", "9606")
+stopifnot(length(b2) == 2, identical(unname(nchar(b2)), c(600L, 600L)),
+          "NM_900002.1" %in% names(b2))
+stopifnot(is.null(rozwin_baze(NULL)), is.null(rozwin_baze("   ")), is.null(rozwin_baze(",, ,")))
+# sekwencje z bazy naprawdę trafiają do silnika: ten sam transkrypt jako baza daje kolumnę "uboczne"
+wspolny <- parsuj_rekord_gb(rek_t[[1]])$seq
+para <- zaprojektuj_specyficzne(wspolny, rozwin_baze("GENB", "9606"), ile = 3, produkt = c(70, 400))
+stopifnot(nrow(para) > 0, !is.null(para$uboczne))
 stopifnot(length(parsuj_rekord_gb(rek_t[[1]])$zlacza) == 3)   # wieloeksonowy bez zmian
 domyslne_wej <- list(zakladka = "panel", panel_geny = "GENA\nGENB\nGENC",
   panel_prod_min = 70, panel_prod_max = 400, panel_rozrzut = 2, panel_qpcr = TRUE,
