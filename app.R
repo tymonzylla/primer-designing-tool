@@ -77,6 +77,9 @@ summary{display:list-item;cursor:pointer;margin:8px 0 14px;font-weight:600}
 .ogon{color:var(--ogon);font-weight:600}
 .opis{color:var(--szary);font-size:13px}
 .kopiuj{border:1px solid var(--linia);background:none;border-radius:4px;font-size:12px;margin-left:8px;padding:2px 8px}
+/* ta sama klasa bywa na odnośniku (wynik BLAST na stronie NCBI), a link ma swoje domyślne style */
+a.kopiuj{color:var(--tusz);text-decoration:none;display:inline-block;line-height:1.6}
+a.kopiuj:hover{border-color:var(--tusz);background:#f3f7f9}
 .ok{color:var(--f)}.zle{color:var(--r)}
 .kolumny{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:18px;margin-bottom:14px}
 @media(max-width:700px){.kolumny{grid-template-columns:1fr}}
@@ -452,6 +455,15 @@ rysunki_startera <- function(seq) {
 czas_mmss <- function(sek) sprintf("%d:%02d", sek %/% 60, sek %% 60)
 
 # Panel BLAST przy wybranej parze: przycisk, stan oczekiwania albo wynik
+# Wyjście awaryjne: numer RID żyje na serwerze NCBI niezależnie od naszej karty, więc dajemy
+# zwykły odnośnik do ich strony. Przy kolejce liczonej w godzinach to bywa jedyna droga do wyniku.
+link_ncbi <- function(rid) {
+  u <- blast_url_wyniku(rid)
+  if (is.na(u)) return(NULL)
+  tags$a(tlumacz("ui_blast_na_ncbi"), class = "kopiuj", href = u,
+         target = "_blank", rel = "noopener noreferrer")
+}
+
 blast_ui <- function(st, teraz, skad = "projekt") {
   # panel pokazujemy tylko w tej zakładce, z której poszło zapytanie
   if (!is.null(st) && !identical(if (is.null(st$skad)) "projekt" else st$skad, skad)) return(NULL)
@@ -472,9 +484,15 @@ blast_ui <- function(st, teraz, skad = "projekt") {
         tlumacz("ui_blast_czeka", czas_mmss(czeka)),
         tlumacz("ui_blast_czeka2"),
         tlumacz("ui_blast_czeka3"),
+        if (!is.null(st$rtoe) && !is.na(st$rtoe) && st$rtoe > 0)
+          tagList(tags$br(), tlumacz("ui_blast_szac", czas_mmss(st$rtoe))),
         tags$br(), tlumacz("ui_blast_rid"), span(class = "rid", st$rid),
         tags$br(), tlumacz("ui_blast_wroc")),
-      div(class = "przyciski", actionButton(paste0("blast_reset_", skad), tlumacz("ui_blast_przerwij"), class = "kopiuj"))))
+      div(class = "przyciski",
+        tags$button(tlumacz("ui_kopiuj_rid"), class = "kopiuj", type = "button",
+                    onclick = "kopiuj(this)", `data-seq` = st$rid),
+        link_ncbi(st$rid),
+        actionButton(paste0("blast_reset_", skad), tlumacz("ui_blast_przerwij"), class = "kopiuj"))))
   }
 
   w <- st$wynik
@@ -489,7 +507,8 @@ blast_ui <- function(st, teraz, skad = "projekt") {
                  if (nrow(w) > 25) div(class = "opis", tlumacz("ui_blast_25z", nrow(w))))
   div(class = "blast", naglowek, naglowki, tresc,
       div(class = "opis", st$uwaga_zakres),
-      div(class = "przyciski", actionButton(paste0("blast_reset_", skad), tlumacz("ui_blast_inna"), class = "kopiuj")))
+      div(class = "przyciski", link_ncbi(st$rid),
+          actionButton(paste0("blast_reset_", skad), tlumacz("ui_blast_inna"), class = "kopiuj")))
 }
 
 # Gdzie względem granic eksonów leży para (zl = pozycje ostatnich zasad eksonów)
@@ -624,7 +643,7 @@ server <- function(input, output, session) {
     if (is.null(rid)) {
       st <- tryCatch({
         o <- blast_wyslij(f, r, input$blast_baza, organizm(), input$blast_email)
-        modifyList(st, list(rid = o$rid))
+        modifyList(st, list(rid = o$rid, rtoe = o$rtoe))
       }, error = function(e) modifyList(st, list(blad = conditionMessage(e))))
     }
     blast(st)

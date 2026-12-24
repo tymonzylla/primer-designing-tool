@@ -303,6 +303,15 @@ TEKSTY <- list(
   ui_blast_bez_org = list(
     pl = "bez ograniczenia",
     en = "no limit"),
+  ui_blast_szac = list(
+    pl = "NCBI szacuje czas na %s, ale przy zapchanej kolejce potrafi to trwać znacznie dłużej.",
+    en = "NCBI estimates %s, but with a busy queue it can take considerably longer."),
+  ui_blast_na_ncbi = list(
+    pl = "Otwórz na stronie NCBI",
+    en = "Open on the NCBI site"),
+  ui_kopiuj_rid = list(
+    pl = "Kopiuj numer",
+    en = "Copy the number"),
   ui_organizm = list(
     pl = "Organizm",
     en = "Organism"),

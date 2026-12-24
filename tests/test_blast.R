@@ -145,8 +145,16 @@ testServer(server, {
             grepl("NM_002046.7", h))
   # panel nie pokazuje się w drugiej zakładce
   stopifnot(!grepl("TEST1234567", html(output$wyniki)))
+  # wyjście awaryjne: odnośnik do strony NCBI z tym numerem RID
+  stopifnot(grepl("blast.ncbi.nlm.nih.gov/Blast.cgi?CMD=Get&amp;RID=TEST1234567", h, fixed = TRUE),
+            grepl("Otwórz na stronie NCBI", h))
   cat("  (zakładka sprawdzania: OK)\n")
 })
+
+# adres wyniku na stronie NCBI
+stopifnot(blast_url_wyniku("JSP7ZE0X016") == "https://blast.ncbi.nlm.nih.gov/Blast.cgi?CMD=Get&RID=JSP7ZE0X016",
+          is.na(blast_url_wyniku("")), is.na(blast_url_wyniku(NA_character_)),
+          is.na(blast_url_wyniku(NULL)), is.na(blast_url_wyniku(character(0))))
 cat("Testy BLAST w aplikacji OK\n")
 
 # --- 7. prawdziwa odpowiedź NCBI --------------------------------------------------------------

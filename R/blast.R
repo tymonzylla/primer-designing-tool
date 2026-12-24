@@ -66,6 +66,13 @@ blast_wyslij <- function(forward, reverse, baza = "refseq_select_rna", taxid = "
   list(rid = rid, rtoe = if (is.na(rtoe)) NA_integer_ else rtoe)
 }
 
+# Adres zwykłej strony NCBI z wynikiem tego zapytania. Potrzebny jako wyjście awaryjne:
+# kolejka potrafi trwać godzinami, a numer RID żyje na serwerze NCBI niezależnie od naszej karty.
+blast_url_wyniku <- function(rid) {
+  if (!length(rid) || is.na(rid) || !nzchar(rid)) return(NA_character_)
+  paste0(BLAST_URL, "?CMD=Get&RID=", utils::URLencode(rid, reserved = TRUE))
+}
+
 # WAITING, READY, FAILED lub UNKNOWN (RID wygasł — NCBI trzyma wyniki ograniczony czas)
 blast_status <- function(rid) {
   odp <- blast_pobierz(paste0(BLAST_URL, "?", param(CMD = "Get", FORMAT_OBJECT = "SearchInfo", RID = rid)))
