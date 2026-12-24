@@ -152,7 +152,7 @@ ui <- function(request) {
 
       conditionalPanel("input.zakladka == 'projekt'",
         textAreaInput("wejscie", tlumacz("ui_wejscie"), rows = 6,
-                      width = "100%", placeholder = "np. NM_002046"),
+                      width = "100%", placeholder = tlumacz("ui_wejscie_ph")),
         actionLink("przyklad", tlumacz("ui_przyklad"), class = "przyklad"),
         selectInput("zastosowanie", tlumacz("ui_zastosowanie"), width = "100%",
                     choices = setNames(c("pcr", "qpcr", "klon"),
@@ -629,7 +629,17 @@ server <- function(input, output, session) {
                                 preferuj_3 = input$preferuj_3))
       ogon_f <- zbuduj_ogon(input$enz_f, input$klamra_f)
       ogon_r <- zbuduj_ogon(input$enz_r, input$klamra_r)
-      tr <- wczytaj_transkrypt(wej)
+      # Nazwa genu zamiast accession: szukamy genu w NCBI i bierzemy jego transkrypt.
+      gen <- NULL; rekordy_genu <- list()
+      if (wyglada_na_gen(wej)) {
+        gen <- szukaj_genu(wej, "9606")
+        if (is.null(gen)) stop(tlumacz("ui_blad_brak_genu", wej))
+        rekordy_genu <- pobierz_izoformy(gen$geneid)
+        tr <- wybierz_transkrypt(rekordy_genu)
+        if (is.null(tr)) stop(tlumacz("ui_blad_brak_transkryptu", gen$nazwa))
+      } else {
+        tr <- wczytaj_transkrypt(wej)
+      }
       szablon <- tr$seq
       if (nchar(szablon) > 20000) stop(tlumacz("ui_blad_20k"))
       if (p$ile < 1 || p$ile > 30) stop(tlumacz("ui_blad_ile"))
@@ -659,7 +669,7 @@ server <- function(input, output, session) {
       inne <- list(); izo <- NULL
       if (input$izo_tryb != "brak") {
         if (is.na(tr$geneid)) stop(tlumacz("ui_blad_izo_acc"))
-        inne <- tryCatch(pobierz_izoformy(tr$geneid), error = function(e)
+        inne <- tryCatch(if (length(rekordy_genu)) rekordy_genu else pobierz_izoformy(tr$geneid), error = function(e)
           stop(tlumacz("ui_blad_izo_pobranie"), call. = FALSE))
         izo <- sekwencje_izoform(tr, inne)
         if (length(izo) < 2) stop(tlumacz("ui_blad_izo_brak"))
@@ -674,7 +684,7 @@ server <- function(input, output, session) {
       if (nrow(w)) w <- dodaj_ogony(w, ogon_f, ogon_r, p)
       enz <- unique(c(input$enz_f, input$enz_r)); enz <- enz[nzchar(enz)]
       list(w = w, szablon = szablon, n = nchar(szablon), uwaga = uwaga, enz = enz, zl = zl,
-           akcesja = tr$nazwa, diag = attr(w, "diagnostyka"),
+           akcesja = tr$nazwa, diag = attr(w, "diagnostyka"), gen = gen, uzyty = tr$nazwa,
            izo = if (!is.null(izo)) tabela_izoform(tr, inne))
     }, error = function(e) {
       tekst <- conditionMessage(e)
@@ -697,6 +707,9 @@ server <- function(input, output, session) {
         div(class = "opis", paste(tlumacz("ui_matryca"), r$n, tlumacz("ui_mapa_opis"),
                                   if (length(r$zl)) tlumacz("ui_mapa_zlacza"))),
         mapka(r$w, r$n, r$zl)),
+      if (!is.null(r$gen)) div(class = "mapa",
+        div(class = "uwaga ok", tlumacz("ui_wybrany_transkrypt", r$uzyty, r$gen$nazwa,
+                                        r$gen$opis, r$gen$organizm))),
       if (!is.null(r$izo)) div(class = "mapa",
         tags$b(tlumacz("ui_izoformy_genu", nrow(r$izo))), tabela_html(r$izo)),
       downloadButton("csv", tlumacz("ui_pobierz_csv")),

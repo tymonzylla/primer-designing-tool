@@ -17,6 +17,14 @@ url_gb <- function(id)
   paste0(NCBI_URL, "efetch.fcgi?db=nuccore&rettype=gb&retmode=text&tool=primer-designing-tool&id=",
          paste(id, collapse = ","))
 
+url_szukaj_genu <- function(symbol, taxid)
+  paste0(NCBI_URL, "esearch.fcgi?db=gene&retmax=5&tool=primer-designing-tool&term=",
+         utils::URLencode(paste0(symbol, "[sym]", if (nzchar(taxid)) paste0(" AND txid", taxid, "[orgn]") else ""),
+                          reserved = TRUE))
+
+url_opis_genu <- function(geneid)
+  paste0(NCBI_URL, "esummary.fcgi?db=gene&tool=primer-designing-tool&id=", geneid)
+
 url_izoformy <- function(geneid)
   paste0(NCBI_URL, "elink.fcgi?dbfrom=gene&db=nuccore&linkname=gene_nuccore_refseqrna",
          "&tool=primer-designing-tool&id=", geneid)
@@ -130,6 +138,42 @@ parsuj_gb <- function(linie) {
 }
 
 # --- Pobieranie z NCBI ---------------------------------------------------------------
+
+# Czy wejście wygląda na nazwę (symbol) genu, a nie na sekwencję ani accession.
+# Sekwencja to same litery ACGTU, więc symbol rozpoznajemy po innym znaku albo po tym, że jest krótki
+# (kilkanaście zasad i tak nie nadaje się na matrycę).
+wyglada_na_gen <- function(x) {
+  x <- trimws(x)
+  grepl("^[A-Za-z][A-Za-z0-9._-]{0,19}$", x) && !grepl(RE_ACCESSION, x) &&
+    (grepl("[^ACGTUacgtu]", x) || nchar(x) < 10)
+}
+
+# Symbol genu -> GeneID. Najpierw szukamy w podanym organizmie, a gdy nic nie ma, bez ograniczenia.
+szukaj_genu <- function(symbol, taxid = "9606") {
+  id <- character(0); uzyty_taxid <- taxid
+  for (tx in unique(c(taxid, ""))) {
+    xml <- paste(pobierz_tekst(url_szukaj_genu(symbol, tx)), collapse = "\n")
+    id <- gsub("[^0-9]", "", regmatches(xml, gregexpr("<Id>[0-9]+</Id>", xml))[[1]])
+    if (length(id)) { uzyty_taxid <- tx; break }
+  }
+  if (!length(id)) return(NULL)
+  opis <- paste(pobierz_tekst(url_opis_genu(id[1])), collapse = "\n")
+  wyciag <- function(tag) {
+    m <- regmatches(opis, regexpr(paste0("<", tag, ">[^<]*"), opis))
+    if (length(m)) sub(paste0("<", tag, ">"), "", m[1]) else NA_character_
+  }
+  list(geneid = id[1], nazwa = wyciag("Name"), opis = wyciag("Description"),
+       organizm = wyciag("ScientificName"), taxid = uzyty_taxid, ile = length(id))
+}
+
+# Spośród transkryptów genu wybiera ten, od którego warto zacząć: najchętniej wariant 1 z NM_
+wybierz_transkrypt <- function(rek) {
+  if (!length(rek)) return(NULL)
+  mrna <- vapply(rek, function(x) startsWith(x$nazwa, "NM_"), TRUE)
+  kand <- if (any(mrna)) rek[mrna] else rek
+  wariant1 <- vapply(kand, function(x) grepl("transcript variant 1[,.]", x$opis), TRUE)
+  if (any(wariant1)) kand[[which(wariant1)[1]]] else kand[[1]]
+}
 
 # Accession -> rekord GenBank z adnotacjami; sekwencja lub plik -> transkrypt bez adnotacji
 wczytaj_transkrypt <- function(wejscie) {

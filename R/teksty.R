@@ -927,5 +927,17 @@ TEKSTY <- list(
   ui_blad_cds_pusty = list(
     pl = "Po zawężeniu do regionu kodującego nie zostaje miejsca na startery. Poszerz zakresy albo odznacz to pole.",
     en = "Narrowing to the coding region leaves no room for primers. Widen the ranges or clear that box."),
+  ui_blad_brak_genu = list(
+    pl = "NCBI nie zna genu o nazwie %s. Sprawdź pisownię albo podaj numer accession.",
+    en = "NCBI does not know a gene called %s. Check the spelling or give an accession number."),
+  ui_blad_brak_transkryptu = list(
+    pl = "Gen %s istnieje, ale NCBI nie zwróciło dla niego transkryptu RefSeq.",
+    en = "The gene %s exists, but NCBI returned no RefSeq transcript for it."),
+  ui_wybrany_transkrypt = list(
+    pl = "Użyto transkryptu %s — %s (%s, %s). Jeśli chodziło o inny, wpisz jego numer accession.",
+    en = "Used transcript %s — %s (%s, %s). If you meant a different one, give its accession number."),
+  ui_wejscie_ph = list(
+    pl = "np. GAPDH albo NM_002046",
+    en = "e.g. GAPDH or NM_002046"),
   jedn_min_s = list(pl = "%d min %d s", en = "%d min %d s")
 )

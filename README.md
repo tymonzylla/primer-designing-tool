@@ -9,7 +9,7 @@ Projektowanie starterów PCR w R (base R + Shiny do aplikacji).
 ## Aplikacja (v0.7)
     Rscript -e 'shiny::runApp(".", launch.browser=TRUE)'
 
-- projektowanie par starterów z sekwencji, FASTA lub numeru accession (NCBI),
+- projektowanie par starterów z sekwencji, pliku FASTA, numeru accession albo samej nazwy genu (np. `GAPDH`), którą aplikacja zamienia na transkrypt RefSeq,
 - mapka par na matrycy i widok sekwencji z zaznaczonymi starterami,
 - ogony 5′ z miejscami enzymów restrykcyjnych (klonowanie), kontrola cięć w produkcie,
 - warunki reakcji (Na⁺, Mg²⁺, dNTP, stężenie startera) i orientacyjne Ta,

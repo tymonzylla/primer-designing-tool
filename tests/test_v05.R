@@ -46,6 +46,13 @@ uid <- c("101", "102", "103"); names(uid) <- c("A", "B", "C")
 log_url <- character(0)
 makieta <- function(url) {
   log_url <<- c(log_url, url)
+  if (grepl("esearch", url)) return(if (grepl("TST1", url))
+    c("<eSearchResult><Count>1</Count>", "<IdList><Id>99999</Id></IdList>", "</eSearchResult>")
+    else c("<eSearchResult><Count>0</Count><IdList></IdList></eSearchResult>"))
+  if (grepl("esummary", url)) return(c("<eSummaryResult><DocumentSummary>",
+    "<Name>TST1</Name>", "<Description>testowy gen</Description>",
+    "<Organism><ScientificName>Homo sapiens</ScientificName></Organism>",
+    "</DocumentSummary></eSummaryResult>"))
   if (grepl("elink", url)) return(c("<eLinkResult>", "<LinkSet>", "<IdList><Id>99999</Id></IdList>", "<LinkSetDb>",
     "<DbTo>nuccore</DbTo><LinkName>gene_nuccore_refseqrna</LinkName>",
     sprintf("<Link>\n<Id>%s</Id>\n</Link>", uid), "</LinkSetDb>", "</LinkSet>", "</eLinkResult>"))
@@ -89,6 +96,20 @@ stopifnot(nrow(ti) == 3, identical(ti$Eksony, c(4L, 3L, 3L)), identical(ti[["Dł
 stopifnot(inherits(try(wczytaj_transkrypt("NC_000001.11"), silent = TRUE), "try-error"),
           inherits(try(wczytaj_transkrypt("NM_000000"), silent = TRUE), "try-error"))
 stopifnot(wczytaj_transkrypt("ACGTACGTAC")$seq == "ACGTACGTAC", is.na(wczytaj_transkrypt("ACGTACGTAC")$nazwa))
+
+# --- 3b. wyszukiwanie po nazwie genu --------------------------------------------------------
+stopifnot(wyglada_na_gen("TST1"), wyglada_na_gen("GAPDH"), wyglada_na_gen("tp53"),
+          !wyglada_na_gen("NM_999001"), !wyglada_na_gen(izo_seq[["A"]]),
+          !wyglada_na_gen("ACGTACGTACGTACGT"), wyglada_na_gen("CAT"))
+g <- szukaj_genu("TST1", "9606")
+stopifnot(!is.null(g), g$geneid == "99999", g$nazwa == "TST1", g$organizm == "Homo sapiens", g$ile == 1)
+stopifnot(is.null(szukaj_genu("NIEMATAKIEGO", "9606")))
+wyb <- wybierz_transkrypt(pobierz_izoformy("99999"))
+stopifnot(wyb$nazwa == "NM_999001.1")                     # wariant 1 z NM_, nie NR_
+stopifnot(is.null(wybierz_transkrypt(list())))
+# gdy nie ma wariantu 1 ani NM_, bierzemy pierwszy z brzegu
+tylko_nr <- Filter(function(x) startsWith(x$nazwa, "NR_"), pobierz_izoformy("99999"))
+stopifnot(wybierz_transkrypt(tylko_nr)$nazwa == "NR_999003.1")
 
 # --- 4. silnik: granice eksonów --------------------------------------------------------------
 s <- izo_seq[["A"]]; Z <- c(150L, 250L, 400L)
@@ -215,6 +236,15 @@ testServer(server, {
   # zawężenie do pustego zakresu też
   ustaw(session, start = 14, tylko_cds = TRUE, zakres_f = "580-599", zakres_r = "580-599")
   stopifnot(grepl("nie zostaje miejsca", wynik()$blad))
+
+  # nazwa genu zamiast accession
+  ustaw(session, start = 15, wejscie = "TST1")
+  r <- wynik()
+  stopifnot(is.null(r$blad), !is.null(r$gen), r$gen$nazwa == "TST1", r$uzyty == "NM_999001.1",
+            nrow(r$w) > 0)
+  stopifnot(grepl("Użyto transkryptu NM_999001.1", html(output$wyniki)))
+  ustaw(session, start = 16, wejscie = "NIEMATAKIEGO")
+  stopifnot(grepl("nie zna genu", wynik()$blad))
 
   # zwykłe projektowanie bez tych opcji nadal działa
   ustaw(session, start = 10); r <- wynik()
