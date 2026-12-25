@@ -62,6 +62,11 @@ stezenie_soli <- function(na = 50, mg = 1.5, dntp = 0.6)
 .init_dH <- function(z) ifelse(z %in% c("G", "C"), TERMO$init_gc_dH, TERMO$init_at_dH)
 .init_dS <- function(z) ifelse(z %in% c("G", "C"), TERMO$init_gc_dS, TERMO$init_at_dS)
 
+# Wielkie litery i T zamiast U. Interfejs podaje już sekwencje oczyszczone, ale te funkcje
+# są publiczne i README pokazuje wywoływanie ich wprost z konsoli R — a wtedy "acgt" cicho
+# dawało dG = 0 (żadna para nie pasowała), czyli odpowiedź wyglądającą jak "brak struktury".
+.znormalizuj <- function(s) chartr("U", "T", toupper(s))
+
 .pary_komplementarne <- function(x, y)
   (x == "A" & y == "T") | (x == "T" & y == "A") | (x == "G" & y == "C") | (x == "C" & y == "G")
 
@@ -122,7 +127,40 @@ stezenie_soli <- function(na = 50, mg = 1.5, dntp = 0.6)
 # Najbardziej stabilny dimer dwóch starterów. dG°37 w kcal/mol; 0 = brak stabilnej struktury.
 # tylko_koniec3 = TRUE: liczą się tylko ułożenia, w których sparowana jest ostatnia zasada
 # (koniec 3') któregoś startera - takie dimery polimeraza wydłuża i to one niszczą reakcję.
+# Najstabilniejsze ułożenie wraz z jego geometrią: przesunięcie, długość najdłuższego ciągu
+# par i liczba par. Potrzebne rysunkom, żeby pokazywały TĘ strukturę, którą wyceniliśmy.
+# Bez tego rysunek wybierał ułożenie z najdłuższym ciągiem zasad, a liczba obok pochodziła
+# z ułożenia o najniższej energii - i w czterech przypadkach na dziesięć były to inne układy.
+najstabilniejszy_rejestr <- function(a, b, tylko_koniec3 = FALSE,
+                                     na = 50, mg = 1.5, dntp = 0.6) {
+  a <- .znormalizuj(a); b <- .znormalizuj(b)
+  x <- strsplit(a, "")[[1]]
+  y <- rev(strsplit(b, "")[[1]])
+  nx <- length(x); ny <- length(y)
+  sole <- stezenie_soli(na, mg, dntp)
+  najl <- list(dg = 0, przesuniecie = 0L, ciag = 0L, pary = 0L)
+  for (d in (-(ny - 1)):(nx - 1)) {
+    i_od <- max(1L, 1L + d); i_do <- min(nx, ny + d)
+    if (i_do - i_od + 1L < 2L) next
+    idx <- i_od:i_do
+    par <- rep(FALSE, nx)
+    par[idx] <- .pary_komplementarne(x[idx], y[idx - d])
+    if (sum(par) < 2) next
+    wym <- if (tylko_koniec3) c(nx, 1L + d) else NULL
+    g <- .dg_rejestru(x, y, par, i_od, i_do, d, sole, wym)
+    if (g < najl$dg) {
+      r <- rle(par[idx])
+      najl <- list(dg = g, przesuniecie = d,
+                   ciag = if (any(r$values)) max(r$lengths[r$values]) else 0L,
+                   pary = sum(par))
+    }
+  }
+  najl$ciag <- as.integer(najl$ciag); najl$pary <- as.integer(najl$pary)
+  najl
+}
+
 dg_dimer <- function(a, b, tylko_koniec3 = FALSE, na = 50, mg = 1.5, dntp = 0.6) {
+  a <- .znormalizuj(a); b <- .znormalizuj(b)
   x <- strsplit(a, "")[[1]]
   y <- rev(strsplit(b, "")[[1]])
   nx <- length(x); ny <- length(y)
@@ -143,11 +181,21 @@ dg_dimer <- function(a, b, tylko_koniec3 = FALSE, na = 50, mg = 1.5, dntp = 0.6)
 }
 
 # Najbardziej stabilna spinka startera. dG°37 w kcal/mol; 0 = brak spinki.
-dg_spinka <- function(s, min_trzon = 2, min_petla = 3, na = 50, mg = 1.5, dntp = 0.6) {
-  z <- strsplit(s, "")[[1]]; n <- length(z)
+# Najstabilniejsza spinka wraz z jej geometrią, w formacie, jakiego oczekuje rysunek.
+# NULL, gdy żadnej nie ma. Do wersji 1.0 rysunek szukał najdłuższego trzonu (min. 4 pz),
+# a ocena najniższej energii - więc rysunek i liczba mogły mówić o dwóch różnych spinkach.
+najstabilniejsza_spinka <- function(s, min_trzon = 2, min_petla = 3,
+                                    na = 50, mg = 1.5, dntp = 0.6) {
+  g <- dg_spinka(s, min_trzon, min_petla, na, mg, dntp, geometria = TRUE)
+  if (is.null(g) || g$dg >= 0) NULL else g
+}
+
+dg_spinka <- function(s, min_trzon = 2, min_petla = 3, na = 50, mg = 1.5, dntp = 0.6,
+                      geometria = FALSE) {
+  z <- strsplit(.znormalizuj(s), "")[[1]]; n <- length(z)
   sole <- stezenie_soli(na, mg, dntp)
-  najl <- 0
-  if (n < 2 * min_trzon + min_petla) return(0)
+  najl <- 0; najl_g <- NULL
+  if (n < 2 * min_trzon + min_petla) return(if (geometria) NULL else 0)
   for (i in 1:(n - min_petla - 1L)) {
     for (j in (i + min_petla + 1L):n) {
       if (!.pary_komplementarne(z[i], z[j])) next
@@ -164,8 +212,11 @@ dg_spinka <- function(s, min_trzon = 2, min_petla = 3, na = 50, mg = 1.5, dntp =
       dg <- dg + petla_dg(petla) +
         if (petla >= 4) TERMO$petla_koncowe_niedop else .init_dH(z[i + L - 1L]) -
           310.15 * .init_dS(z[i + L - 1L]) / 1000
-      if (dg < najl) najl <- dg
+      if (dg < najl) {
+        najl <- dg
+        najl_g <- list(dg = dg, dlugosc = L, lewy = i, prawy = j - L + 1L, petla = petla)
+      }
     }
   }
-  najl
+  if (geometria) najl_g else najl
 }

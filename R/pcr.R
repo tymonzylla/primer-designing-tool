@@ -107,13 +107,21 @@ POLIMERAZY <- list(
 # przeniesienie tej reguły jako jednej liczby byłoby zgadywaniem. Podajemy wtedy zakres
 # między jedną a drugą regułą. To nie jest unik: dla polimerazy korygującej i tak robi się
 # gradient, a to jest dokładnie ten zakres, który warto przejechać.
-ta_dolne <- function(tm_f, tm_r) round(pmin(tm_f, tm_r) - 5, 1)
-ta_gorne <- function(tm_f, tm_r) round(pmin(pmin(tm_f, tm_r) + 3, 72), 1)
+# Powyżej temperatury wydłużania przyłączanie traci sens, więc obie granice ograniczamy
+# do 72 °C. Bez tego para o Tm 85 °C dostawała Ta 80 °C, a zakres wychodził odwrócony
+# ("80,0-63,0"), bo górną granicę ograniczaliśmy, a dolnej nie.
+TA_MAKS <- 72
+
+ta_dolne <- function(tm_f, tm_r) round(pmin(pmin(tm_f, tm_r) - 5, TA_MAKS), 1)
+ta_gorne <- function(tm_f, tm_r) round(pmin(pmin(tm_f, tm_r) + 3, TA_MAKS), 1)
 
 ta_tekst <- function(tm_f, tm_r, polimeraza = "taq") {
   dol <- ta_dolne(tm_f, tm_r)
   if (identical(polimeraza, "taq")) return(sprintf("%.1f", dol))
-  sprintf("%.1f\u2013%.1f", dol, ta_gorne(tm_f, tm_r))
+  gora <- ta_gorne(tm_f, tm_r)
+  # Przy bardzo wysokim Tm obie granice siadają na 72 °C i zakres przestaje być zakresem
+  ifelse(is.na(dol) | is.na(gora) | dol >= gora, sprintf("%.1f", dol),
+         sprintf("%.1f\u2013%.1f", dol, gora))
 }
 
 sekundy_mmss <- function(s) {

@@ -26,9 +26,18 @@ cat("Test na żywo zakończony.\n")
 # --- BLAST (v0.6) --------------------------------------------------------------------
 # Uwaga: publiczna kolejka NCBI bywa wolna, pojedyncze zapytanie potrafi czekać kilkanaście minut.
 # Ten fragment czeka maksymalnie 20 minut, pytając raz na minutę (tak jak prosi NCBI).
+# NCBI wymaga adresu kontaktowego i blokuje adresy IP, które wysyłają zapytania bez niego,
+# więc bez ustawionej zmiennej ten fragment pomijamy, zamiast słać zapytanie anonimowo.
+email <- Sys.getenv("NCBI_EMAIL", "")
+if (!poprawny_email(email)) {
+  cat("\n4. BLAST pominięty: ustaw NCBI_EMAIL na swój adres, np.\n")
+  cat("   NCBI_EMAIL=ja@example.com Rscript tests/test_ncbi_na_zywo.R\n")
+  cat("\nTesty na żywo OK (bez BLAST)\n")
+  quit(save = "no", status = 0)
+}
 cat("\n4. Wysyłam parę starterów do BLAST...\n")
 x <- w[1, ]
-o <- blast_wyslij(x$forward, x$reverse, "refseq_select_rna", "9606", Sys.getenv("NCBI_EMAIL", ""))
+o <- blast_wyslij(x$forward, x$reverse, "refseq_select_rna", "9606", email)
 cat("    RID:", o$rid, "| szacowany czas NCBI:", o$rtoe, "s (bywa mocno zawyżony)\n")
 start <- Sys.time(); status <- "WAITING"
 while (status == "WAITING" && difftime(Sys.time(), start, units = "mins") < 20) {

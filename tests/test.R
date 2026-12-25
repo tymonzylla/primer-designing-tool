@@ -1,7 +1,8 @@
 # Uruchom z głównego folderu:  Rscript tests/test.R
 source("R/primer_design.R")
 stopifnot(revcomp("ATGC") == "GCAT")
-stopifnot(ma_hairpin("GGGCAAAAGCCC"), !ma_hairpin("AAAAAAAAAAAAAAAA"))
+# Spinka ma być wykryta tam, gdzie jest, i nie ma jej tam, gdzie nie ma czym parować
+stopifnot(dg_spinka("GGGCAAAAGCCC") < 0, dg_spinka("AAAAAAAAAAAAAAAA") == 0)
 s <- wczytaj_sekwencje("data/przyklad.fasta")
 w <- zaprojektuj_startery(s)
 stopifnot(nrow(w) > 0, all(w$produkt_pz >= 70 & w$produkt_pz <= 1000),

@@ -566,18 +566,23 @@ rysunek_html <- function(linie, podpis = NULL) tagList(
   if (!is.null(podpis)) div(class = "opis", podpis))
 
 # Rysunki sklejeń dla jednego startera: spinka i self-dimer
-rysunki_startera <- function(seq) {
+# Próg pokazywania rysunku. Wcześniej zależał od długości ciągu komplementarnych zasad,
+# ale struktura wybierana jest teraz po energii i bywa krótsza, a mimo to stabilniejsza -
+# przy progu na ciągu realny dimer potrafił zniknąć z rysunków.
+DG_RYSUNKU <- -3
+
+rysunki_startera <- function(seq, p = domyslne()) {
   wynik <- list()
-  sp <- najlepsza_spinka(seq)
-  if (!is.null(sp))
+  sp <- najlepsza_spinka(seq, par = p)
+  if (!is.null(sp) && sp$dg <= DG_RYSUNKU)
     wynik[[length(wynik) + 1]] <- tags$details(
-      tags$summary(tlumacz("ui_pokaz_spinke", sp$dlugosc, sp$petla)),
+      tags$summary(tlumacz("ui_pokaz_spinke", sp$dlugosc, sp$petla, sp$dg)),
       rysunek_html(rysuj_spinke(seq, sp),
         tlumacz("ui_opis_spinki")))
-  d <- najlepszy_dimer(seq, seq)
-  if (d$ciag >= 4)
+  d <- najlepszy_dimer(seq, seq, p = p)
+  if (d$dg <= DG_RYSUNKU)
     wynik[[length(wynik) + 1]] <- tags$details(
-      tags$summary(tlumacz("ui_pokaz_self", d$ciag, d$pary)),
+      tags$summary(tlumacz("ui_pokaz_self", d$ciag, d$pary, d$dg)),
       rysunek_html(rysuj_dimer(seq, seq, d$przesuniecie),
         tlumacz("ui_opis_self")))
   wynik
@@ -1273,9 +1278,9 @@ server <- function(input, output, session) {
       para <- NULL
       if (!is.null(f) && !is.null(r)) {
         af <- st[[1]]$a; ar <- st[[2]]$a
-        rys <- najlepszy_dimer(f, r)
+        rys <- najlepszy_dimer(f, r, p = p)
         rys$linie <- rysuj_dimer(f, r, rys$przesuniecie)
-        para <- list(dtm = abs(af$tm - ar$tm), ta = min(af$tm, ar$tm) - 5, rys = rys,
+        para <- list(dtm = abs(af$tm - ar$tm), tm_f = af$tm, tm_r = ar$tm, rys = rys,
                      dimer_dg = dg_dimer(f, r, FALSE, p$na, p$mg, p$dntp),
                      dimer3_dg = dg_dimer(f, r, TRUE, p$na, p$mg, p$dntp),
                      produkty = if (!is.null(szablon)) produkty_pary(st[[1]]$traf, st[[2]]$traf, nchar(f), nchar(r)))
@@ -1323,7 +1328,7 @@ server <- function(input, output, session) {
               if (a$seria >= 4) chip(a$seria < 5, tlumacz("ui_seria_zasad", a$seria)),
               if (a$dinukl >= 4) chip(FALSE, tlumacz("ui_dinukl_chip", a$dinukl))),
           if (length(w$powody)) tags$ul(class = "powody", lapply(w$powody, tags$li)),
-          rysunki_startera(a$seq),
+          rysunki_startera(a$seq, pr),
           traf)
       }),
       if (!is.null(r$para)) {
@@ -1334,10 +1339,14 @@ server <- function(input, output, session) {
           div(chip(pa$dtm <= 3, tlumacz("ui_roznica_tm", pa$dtm)),
               chip(pa$dimer_dg > pr$dg_dimer_max, tlumacz("ui_fr_dg", dg_pokaz(pa$dimer_dg))),
               chip(pa$dimer3_dg > pr$dg_dimer3_max, tlumacz("ui_fr3_dg", dg_pokaz(pa$dimer3_dg))),
-              chip(TRUE, sprintf("Ta ≈ %.1f °C", pa$ta))),
-          if (!is.null(pa$rys) && pa$rys$ciag >= 4) tags$details(
+              # Ta regułą właściwą dla wybranej polimerazy, tak samo jak w zakładce
+              # projektowania - wcześniej tu zawsze liczyła się reguła dla Taq.
+              chip(TRUE, sprintf("Ta ≈ %s °C",
+                   ta_tekst(pa$tm_f, pa$tm_r,
+                            if (is.null(input$polimeraza)) "taq" else input$polimeraza)))),
+          if (!is.null(pa$rys) && pa$rys$dg <= DG_RYSUNKU) tags$details(
             tags$summary(tlumacz("ui_pokaz_fr",
-                                 pa$rys$ciag, pa$rys$pary)),
+                                 pa$rys$ciag, pa$rys$pary, pa$rys$dg)),
             rysunek_html(pa$rys$linie,
               tlumacz("ui_opis_fr"))),
           if (r$ma_szablon) {

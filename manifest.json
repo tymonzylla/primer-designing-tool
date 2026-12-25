@@ -925,16 +925,16 @@
       "checksum": "4d873c81d281882f713e928ef1e26a45"
     },
     "R/narzedzia.R": {
-      "checksum": "30b7019dce327a8014befa6b5dbdf660"
+      "checksum": "d397b5f89da72809578f655fa32342fa"
     },
     "R/panel.R": {
       "checksum": "d28f7278bb0d298e6213dabf8f51f1c0"
     },
     "R/pcr.R": {
-      "checksum": "cb71ba37fcda3c6ee8e30d74c3f019f0"
+      "checksum": "8330b76bf8841e8d01df9838ce31481c"
     },
     "R/primer_design.R": {
-      "checksum": "e69ae57dcc1a64cb6952966f0cd1d254"
+      "checksum": "d6913a701cb7e167e94c2a01887c022f"
     },
     "R/specificity.R": {
       "checksum": "aee2dccaee11c25c604118c81082e78c"
@@ -946,7 +946,7 @@
       "checksum": "b489b172da19b93ac4c7fd139e3f3e84"
     },
     "app.R": {
-      "checksum": "16b36be5f03fd682c92f2c87971ba40e"
+      "checksum": "731a674af2f5453e31867d8a94a01dd0"
     },
     "data/przyklad.fasta": {
       "checksum": "56d8cd10752074111c7cb1f1f6c2fb96"
@@ -961,7 +961,7 @@
       "checksum": "74fd339583f8900978b2ec2c05ea6889"
     },
     "tests/test.R": {
-      "checksum": "e41d6219b4387e5966196a8b5f2eb988"
+      "checksum": "7a940e412b1d2922b945d7b76182b9ae"
     },
     "tests/test_app.R": {
       "checksum": "ee403fedd73d9fd0cfcdc190208208b0"
@@ -973,10 +973,10 @@
       "checksum": "10d414c66b635a07de77b2b13b016272"
     },
     "tests/test_dimery.R": {
-      "checksum": "51ccf3b46e64161b7fb76b8125d39b1a"
+      "checksum": "8105991572cf2ad0eb7e0c64f2caea23"
     },
     "tests/test_ncbi_na_zywo.R": {
-      "checksum": "912753a79ddcf733400bd713dd8984ce"
+      "checksum": "c75185a46e9a23510ccfe0e94abcc673"
     },
     "tests/test_odpornosc.R": {
       "checksum": "5dbe29ceda83597bced7348c85d2a049"
@@ -1000,13 +1000,13 @@
       "checksum": "c4041b46c9856b4160cde0722aa4e369"
     },
     "R/termodynamika.R": {
-      "checksum": "29e7e9a666899d26534993280bf3b3f0"
+      "checksum": "04266df18e5d6e3bb983c813bc5dbfa3"
     },
     "tests/dane/termo_ref.csv": {
       "checksum": "feaf61fe01d3c6c06d1d2bfa7fd7bd97"
     },
     "tests/test_termo_struktury.R": {
-      "checksum": "f1c6ea97e3948d120db394f75d01409b"
+      "checksum": "11e325f2231a34af155ea96cd919f90c"
     }
   },
   "users": null

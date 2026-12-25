@@ -78,4 +78,28 @@ stopifnot(w$stan == "uwaga", length(w$powody) >= 1)
 # Każdy powód musi być tekstem ze słownika, nie nazwą zmiennej
 stopifnot(all(nzchar(w$powody)), !any(grepl("_", w$powody)))
 
+# --- 5. zapis sekwencji nie moze zmieniac wyniku -------------------------------------------
+# Interfejs podaje sekwencje oczyszczone, ale te funkcje sa publiczne i README pokazuje
+# wywolywanie ich wprost z konsoli R. "acgt" cicho dawalo dG = 0, czyli odpowiedz
+# wygladajaca jak "brak struktury", zamiast tej samej liczby co "ACGT".
+for (g in c("CCTGAGGTTGGCTCTGACTG", "GGGGCAAAATGCCCC", "GCGCGCGCGCGCGCGCGCGC")) {
+  zapisy <- c(g, tolower(g), chartr("T", "U", g), tolower(chartr("T", "U", g)))
+  stopifnot(length(unique(vapply(zapisy, function(z) dg_dimer(z, z), 0))) == 1,
+            length(unique(vapply(zapisy, dg_spinka, 0))) == 1,
+            length(unique(vapply(zapisy, function(z) dg_dimer(z, z, TRUE), 0))) == 1)
+}
+
+# --- 6. rysunek pokazuje te sama strukture, co liczba obok ---------------------------------
+# Najwazniejszy niezmiennik calosci: uzytkownik widzi liczbe i obrazek, i musza mowic o tym
+# samym ulozeniu. Przy wyborze po dlugosci ciagu zasad rozchodzily sie w 40% przypadkow.
+source("R/narzedzia.R")
+set.seed(23)
+for (i in 1:50) {
+  a <- paste(sample(c("A", "C", "G", "T"), sample(16:26, 1), TRUE), collapse = "")
+  b <- paste(sample(c("A", "C", "G", "T"), sample(16:26, 1), TRUE), collapse = "")
+  stopifnot(abs(najlepszy_dimer(a, b)$dg - dg_dimer(a, b)) < 1e-9)
+  sp <- najlepsza_spinka(a)
+  stopifnot(is.null(sp) || abs(sp$dg - dg_spinka(a)) < 1e-9)
+}
+
 cat("Testy termodynamiki struktur OK\n")

@@ -72,33 +72,10 @@ dg_koniec3 <- function(primer, ile = 5) {
 
 gc_procent <- function(p) 100 * sum(strsplit(p, "")[[1]] %in% c("G", "C")) / nchar(p)
 
-# Najdłuższy ciąg komplementarnych zasad między a i b (uproszczony test dimerów).
-# koniec3 = TRUE: liczy tylko ciągi obejmujące koniec 3' startera a lub b.
-max_komplementarnosc <- function(a, b, koniec3 = FALSE) {
-  x <- strsplit(a, "")[[1]]
-  y <- strsplit(revcomp(b), "")[[1]]
-  m <- outer(x, y, "==")
-  dl <- matrix(0L, length(x), length(y))
-  naj <- 0L
-  for (i in seq_along(x)) for (j in seq_along(y)) if (m[i, j]) {
-    dl[i, j] <- 1L + if (i > 1 && j > 1) dl[i - 1, j - 1] else 0L
-    # koniec 3' a = ostatni wiersz; koniec 3' b = pierwsza kolumna revcomp(b)
-    liczy <- !koniec3 || i == length(x) || j - dl[i, j] + 1L == 1L
-    if (liczy) naj <- max(naj, dl[i, j])
-  }
-  naj
-}
-
-# Czy starter może utworzyć spinkę: trzon >= `trzon` pz, pętla >= 3 nt
-ma_hairpin <- function(p, trzon = 4, petla = 3) {
-  n <- nchar(p)
-  if (n < 2 * trzon + petla) return(FALSE)
-  for (i in 1:(n - 2 * trzon - petla + 1)) {
-    ogon <- substr(p, i + trzon + petla, n)
-    if (grepl(revcomp(substr(p, i, i + trzon - 1)), ogon, fixed = TRUE)) return(TRUE)
-  }
-  FALSE
-}
+# Dimery i spinki ocenia moduł R/termodynamika.R, licząc dG°(37 °C) metodą nearest-neighbor.
+# Stały tu wcześniej dwie funkcje liczące długość ciągu komplementarnych zasad
+# (max_komplementarnosc i ma_hairpin). Zostały usunięte, a nie zakomentowane: dwa kryteria
+# oceny w jednym repozytorium to proszenie się o to, żeby ktoś sięgnął po nieaktualne.
 
 domyslne <- function() list(
   produkt = c(70, 1000), ile = 10,
