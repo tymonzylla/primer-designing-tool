@@ -62,10 +62,14 @@ produkty_uboczne <- function(forward, reverse, zamierzony, baza, max_produkt = 4
       konce <- prawe$poz + prawe$dl - 1
       dl <- konce - lewe$poz[i] + 1
       for (j in which(prawe$poz >= lewe$poz[i] + lewe$dl[i] & dl <= max_produkt)) {
-        if (substr(sek, lewe$poz[i], konce[j]) == zamierzony) next  # to nasz cel
+        # Produkt o sekwencji identycznej z zamierzonym też jest produktem ubocznym — i to
+        # najgroźniejszym, bo nie da się go odróżnić ani na żelu, ani po Tm topnienia.
+        # Do wersji 1.0 był tu `next`: paralog różniący się jedną zasadą był zgłaszany,
+        # a identyczny przechodził jako czysty, czyli dokładnie odwrotnie niż ryzyko.
         wynik[[length(wynik) + 1]] <- data.frame(
           sekwencja = nazwa, startery = paste0(lewe$starter[i], "+", prawe$starter[j]),
-          produkt_pz = dl[j])
+          produkt_pz = dl[j],
+          identyczny = nzchar(zamierzony) && substr(sek, lewe$poz[i], konce[j]) == zamierzony)
       }
     }
   }
@@ -84,7 +88,10 @@ zaprojektuj_specyficzne <- function(wejscie, baza, ile = 10, ...) {
   })
   pary$uboczne <- vapply(uboczne, function(u) if (is.null(u)) 0L else nrow(u), 0L)
   pary$gdzie <- vapply(uboczne, function(u) {
-    if (is.null(u)) "-" else paste(unique(paste0(u$sekwencja, " (", u$produkt_pz, " pz)")), collapse = "; ")
+    if (is.null(u)) return("-")
+    opis <- paste0(u$sekwencja, " (", u$produkt_pz, " pz",
+                   ifelse(u$identyczny, paste0(", ", tlumacz("ui_produkt_identyczny")), ""), ")")
+    paste(unique(opis), collapse = "; ")
   }, "")
   pary <- head(pary[order(pary$uboczne > 0, pary$kara), ], ile)
   rownames(pary) <- NULL

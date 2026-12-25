@@ -21,9 +21,15 @@ source("R/specificity.R")
 p <- w[1, ]
 cel <- substr(s, p$start_f, p$koniec_r)
 krotszy <- paste0(substr(cel, 1, 30), substr(cel, nchar(cel) - 29, nchar(cel)))
-stopifnot(is.null(produkty_uboczne(p$forward, p$reverse, cel, c(cel = s))))
+# Produkt o sekwencji identycznej z zamierzonym też jest produktem ubocznym: w probówce
+# powstaje i nie da się go odróżnić ani na żelu, ani po Tm topnienia. Do wersji 1.0 był
+# pomijany, przez co paralog różniący się jedną zasadą był zgłaszany, a identyczny - czyli
+# groźniejszy - przechodził jako czysty. Jest zgłaszany i oznaczany.
+ident <- produkty_uboczne(p$forward, p$reverse, cel, c(cel = s))
+stopifnot(!is.null(ident), any(ident$identyczny),
+          all(ident$produkt_pz[ident$identyczny] == nchar(cel)))
 u <- produkty_uboczne(p$forward, p$reverse, cel, c(wariant = krotszy))
-stopifnot(!is.null(u), 60 %in% u$produkt_pz)
+stopifnot(!is.null(u), 60 %in% u$produkt_pz, !any(u$identyczny))   # inna długość, więc nie identyczny
 u2 <- produkty_uboczne(p$forward, p$reverse, cel, c(odwrotnie = revcomp(krotszy)))
 stopifnot(60 %in% u2$produkt_pz)
 cat("Testy specyficzności OK\n")
@@ -55,9 +61,11 @@ for (i in which(ws$uboczne == 0)) {
 wk <- zaprojektuj_specyficzne(szab_s, c(paralog = paralog_s), ile = 5, produkt = c(70, 200),
                               zakres_f = c(300, 400), zakres_r = c(480, 600))
 stopifnot(nrow(wk) > 0, all(wk$uboczne > 0))
-# identyczna kopia matrycy: zamierzony produkt rozpoznany, więc nie liczy się jako uboczny
+# Identyczna kopia matrycy wpisana jako inna sekwencja: każda para powiela ją tak samo
+# dobrze jak cel, a produktu nie da się odróżnić. Musi więc być zgłoszona i oznaczona jako
+# identyczna, a nie przemilczana - to właśnie ten przypadek był wcześniej odwrotnie niż ryzyko.
 wk2 <- zaprojektuj_specyficzne(szab_s, c(kopia = szab_s), ile = 3, produkt = c(70, 400))
-stopifnot(all(wk2$uboczne == 0))
+stopifnot(all(wk2$uboczne > 0), all(grepl("identyczny", wk2$gdzie)))
 # zupełnie obca sekwencja nie generuje fałszywych alarmów
 wk3 <- zaprojektuj_specyficzne(szab_s, c(obcy = los_s(900)), ile = 3, produkt = c(70, 400))
 stopifnot(all(wk3$uboczne == 0))

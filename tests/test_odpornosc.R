@@ -39,6 +39,11 @@ dom <- list(zakladka = "projekt", wejscie = sekw, zastosowanie = "pcr", baza = "
   pcr_z_pary = FALSE, pcr_ta = 55, pcr_produkt = 500)
 
 wybuchy <- character(0); sprawdzonych <- 0L; licznik <- 0L
+# Gdy tekst ma dwa pola, a kod podaje trzy, R tylko ostrzega i po cichu gubi wartosc - tak
+# wlasnie przeszla bokiem liczba kcal/mol w podpisach rysunkow. Lapiemy te ostrzezenia
+# podczas przebiegu interfejsu i traktujemy jak blad.
+zle_formaty <- character(0)
+withCallingHandlers(
 testServer(server, {
   probuj <- function(co, opis, ustawienia, czytaj) {
     licznik <<- licznik + 1L; sprawdzonych <<- sprawdzonych + 1L
@@ -116,5 +121,12 @@ testServer(server, {
   stopifnot(grepl("nieujemn", panel_dane()$blad))
 })
 
+, warning = function(w) {
+  if (grepl("not used by format|arguments not used|too few arguments", conditionMessage(w)))
+    zle_formaty <<- c(zle_formaty, conditionMessage(w))
+  invokeRestart("muffleWarning")
+})
+if (length(zle_formaty))
+  stop("Teksty o niezgodnej liczbie pol: ", paste(unique(zle_formaty), collapse = " | "))
 if (length(wybuchy)) { cat("WYBUCHY:\n"); cat(paste0(" - ", wybuchy, collapse = "\n"), "\n"); stop("sa wybuchy") }
 cat(sprintf("Testy odpornosci OK (%d przypadkow, zadnego wybuchu)\n", sprawdzonych))

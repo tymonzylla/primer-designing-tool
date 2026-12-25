@@ -937,10 +937,10 @@
       "checksum": "8eb782ad3173a14c0d813b2e149ff19e"
     },
     "R/specificity.R": {
-      "checksum": "aee2dccaee11c25c604118c81082e78c"
+      "checksum": "b9856602d56b1f28dbf3faa39bc5bef6"
     },
     "R/teksty.R": {
-      "checksum": "0d51346ea4d54a64f4d32497de592b9d"
+      "checksum": "db14663444be806cf71a4216900ae2ac"
     },
     "README.md": {
       "checksum": "81f62a80586130b4bcede90590186af0"
@@ -961,7 +961,7 @@
       "checksum": "74fd339583f8900978b2ec2c05ea6889"
     },
     "tests/test.R": {
-      "checksum": "7a940e412b1d2922b945d7b76182b9ae"
+      "checksum": "73f558820a1c3d23762e718d0f844645"
     },
     "tests/test_app.R": {
       "checksum": "ee403fedd73d9fd0cfcdc190208208b0"
@@ -979,7 +979,7 @@
       "checksum": "c75185a46e9a23510ccfe0e94abcc673"
     },
     "tests/test_odpornosc.R": {
-      "checksum": "5dbe29ceda83597bced7348c85d2a049"
+      "checksum": "06273a67a380fc713016b08688194ee1"
     },
     "tests/test_panel.R": {
       "checksum": "595fc3fda437327f42ac5a46afb43fc0"
