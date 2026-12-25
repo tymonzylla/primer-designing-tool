@@ -447,6 +447,12 @@ TEKSTY <- list(
   ui_ogr_3 = list(
     pl = "przyłączającej się do matrycy — ogony 5′ oceniamy osobno i mówimy, gdy to one psują parę. Przed zamówieniem starterów zweryfikuj je w Primer-BLAST.",
     en = "that binds the template — 5′ tails are judged separately and you are told when it is the tails that spoil a pair. Verify primers in Primer-BLAST before ordering them."),
+  ui_stopka_zrodlo = list(
+    pl = "Kod źródłowy:",
+    en = "Source code:"),
+  ui_stopka_licencja = list(
+    pl = "licencja AGPL-3.0",
+    en = "AGPL-3.0 licence"),
   ui_blad_puste = list(
     pl = "Wklej sekwencję albo wpisz numer accession.",
     en = "Paste a sequence or type an accession number."),

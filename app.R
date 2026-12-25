@@ -135,6 +135,8 @@ ul.powody li{margin:2px 0}
   .por th.seq,.por td.seq,.por th.bez-tel,.por td.bez-tel{display:none}
 }
 .ograniczenia{margin-top:18px;font-size:12px;color:var(--szary);line-height:1.5}
+.stopka{margin-top:14px;padding-top:12px;border-top:1px solid var(--ramka);font-size:12px;color:var(--szary)}
+.stopka a{color:var(--szary)}
 .uwaga{margin:6px 0;font-size:14px}
 .blast{margin-top:14px;border-top:1px solid var(--linia);padding-top:12px}
 .blast-czeka{background:#fff8e8;border:1px solid #f0d9a8;border-radius:6px;padding:10px;font-size:13px;margin-top:8px}
@@ -230,6 +232,9 @@ wybor_enzymu <- function(id, etykieta)
 
 # Język bierzemy z adresu (?lang=en), bo dzięki temu przełącza się cała strona,
 # także te elementy, które Shiny buduje raz przy wejściu.
+# Numer wersji w jednym miejscu: stopka, README i CITATION.cff musza sie zgadzac.
+WERSJA <- "1.1.0"
+
 ui <- function(request) {
   jezyk_ustaw(parseQueryString(request$QUERY_STRING)$lang)
   fluidPage(
@@ -384,7 +389,12 @@ ui <- function(request) {
         tags$b(tlumacz("ui_ogr_naglowek")),
         tlumacz("ui_ogr_1"),
         tlumacz("ui_ogr_2"),
-        tlumacz("ui_ogr_3"))))
+        tlumacz("ui_ogr_3")),
+      div(class = "stopka",
+        tlumacz("ui_stopka_zrodlo"), " ",
+        tags$a(href = "https://github.com/tymonzylla/primer-designing-tool",
+               target = "_blank", rel = "noopener", "GitHub"),
+        " · ", tlumacz("ui_stopka_licencja"), paste0(" · v", WERSJA))))
   )
 }
 

@@ -1,6 +1,6 @@
 cff-version: 1.2.0
-title: "Projektant starterów PCR (primer-designing-tool)"
-message: "Jeśli korzystasz z tego narzędzia w pracy naukowej, zacytuj je poniższym opisem."
+title: "PCR Primer Designer (primer-designing-tool)"
+message: "If you use this tool in your research, please cite it as below."
 type: software
 authors:
   - family-names: Zylla
@@ -8,12 +8,12 @@ authors:
 repository-code: "https://github.com/tymonzylla/primer-designing-tool"
 url: "https://tymonzylla-primer-designing-tool.share.connect.posit.cloud/"
 abstract: >-
-  Narzędzie do projektowania starterów PCR i qPCR w języku R, dostępne jako aplikacja
-  przeglądarkowa. Liczy temperaturę topnienia i energie struktur drugorzędowych metodą
-  nearest-neighbor (SantaLucia 1998), dobiera transkrypt referencyjny MANE Select,
-  sprawdza specyficzność na podanych sekwencjach i przez BLAST, projektuje panele wielu
-  genów ze wspólną temperaturą przyłączania oraz przelicza skład mieszaniny i program
-  termocyklera według protokołów producenta.
+  A PCR and qPCR primer design tool written in R and available as a browser application.
+  It computes melting temperatures and secondary-structure energies by the nearest-neighbor
+  method (SantaLucia 1998), selects the MANE Select reference transcript, checks specificity
+  against supplied sequences and via BLAST, designs multi-gene panels sharing one annealing
+  temperature, and derives reaction mix composition and cycling programs from manufacturer
+  protocols.
 keywords:
   - PCR
   - qPCR
@@ -21,6 +21,6 @@ keywords:
   - nearest-neighbor thermodynamics
   - R
   - Shiny
-license: MIT
+license: AGPL-3.0-or-later
 version: 1.1.0
 date-released: "2026-12-25"

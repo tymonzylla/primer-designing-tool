@@ -1,48 +1,53 @@
-# Historia zmian
+# Changelog
 
-Format: co się zmieniło i **dlaczego**, bo samo „poprawiono błąd" nikomu nic nie mówi.
+Format: what changed and **why**, because "fixed a bug" on its own tells nobody anything.
 
 ## 1.1.0 — 2026-12-25
 
-### Dodane
-- **Porównanie z Primer3** na 62 ludzkich genach (`benchmark/`). Przy identycznych
-  ograniczeniach nasze pary mają istotnie słabsze struktury drugorzędowe niż pary Primer3
-  w ustawieniach domyślnych (mediana różnicy +1,08 kcal/mol, p = 8,4 × 10⁻⁵), a wobec
-  Primer3 z włączonymi wagami struktur wychodzi remis przy krótszym czasie.
-- Energie struktur drugorzędowych wchodzą do oceny pary, nie tylko do jej odrzucania.
-  Wcześniej oceny wielu par wychodziły identyczne i ranking nic nie mówił.
-- Przycisk otwierający Primer-BLAST z wpisanymi starterami — kolejka pełnego BLAST
-  w NCBI potrafi trwać dwie godziny.
-- Wybór formatu CSV: pod polskiego Excela albo pod Excela angielskiego, R i Pythona.
-- Ostrzeżenie, gdy produkt obejmuje nieznane zasady (N) w matrycy.
-- Liczba granic eksonów w wyniku panelu wielu genów.
+### Added
+- **Comparison against Primer3** on 62 human genes (`benchmark/`). Under identical constraints,
+  our pairs have significantly weaker secondary structures than Primer3's pairs at its default
+  settings (median difference +1.08 kcal/mol, p = 8.4 × 10⁻⁵); against a Primer3 with structure
+  weights switched on the result is a tie, reached in less time. See the README.
+- English README; the Polish one moved to `README.pl.md`.
+- Licence: GNU AGPL-3.0-or-later, plus `CITATION.cff` and this changelog. AGPL rather than a
+  permissive licence because this is a web application: section 13 means a modified version run
+  as a service must offer its users its source, so improvements stay available to the people
+  who use the tool. The interface footer now links to the repository, as section 13 suggests.
+- Secondary-structure energies now enter the pair score, not just the reject decision.
+  Previously many pairs came out with identical scores and the ranking said nothing.
+- A button that opens Primer-BLAST with the primers filled in — NCBI's full BLAST queue can
+  take two hours.
+- A CSV format choice: for Polish Excel, or for English Excel, R and Python.
+- A warning when the product spans unknown bases (N) in the template.
+- The number of exon boundaries in the multi-gene panel output.
 
-### Poprawione
-- **Ogony 5′ nie były oceniane.** Każde miejsce restrykcyjne jest palindromem, więc ten sam
-  enzym na obu starterach tworzy dimer z definicji — dla NotI −13,5 kcal/mol przy progu
-  odrzucenia −9. Struktura całych starterów jest teraz liczona osobno.
-- **Produkt identyczny z zamierzonym był przemilczany** w sprawdzaniu specyficzności.
-  Paralog różniący się jedną zasadą był zgłaszany, a identyczny — groźniejszy, bo nie do
-  odróżnienia na żelu — przechodził jako czysty.
-- **Rysunek pokazywał inną strukturę niż liczba obok.** Na 400 losowych starterach
-  rozbieżność w 40% przypadków.
-- Ta wychodziła odwrócona („80,0–72,0") przy wysokim Tm i ujemna przy bardzo niskim.
-- Komunikat o niedozwolonych znakach nie mówił, o które chodzi, ani nie rozpoznawał
-  sekwencji białkowej.
-- Wewnętrzne nazwy kolumn w eksporcie CSV.
+### Fixed
+- **5′ tails were never scored.** Every restriction site is a palindrome, so the same enzyme on
+  both primers forms a dimer by definition — for NotI that is −13.5 kcal/mol against a rejection
+  threshold of −9. The structure of the whole primers is now computed separately.
+- **A product identical to the intended one was passed over silently** in the specificity check.
+  A paralog differing by a single base was reported, while an identical one — more dangerous,
+  because it cannot be told apart on a gel — passed as clean.
+- **The drawing showed a different structure than the number beside it.** On 400 random primers
+  the two disagreed in 40% of cases.
+- Ta came out inverted ("80.0–72.0") at high Tm and negative at very low Tm.
+- The invalid-character message did not say which characters were at fault, and did not
+  recognise a protein sequence.
+- Internal column names in the CSV export.
 
-### Usunięte
-- `max_komplementarnosc` i `ma_hairpin` — po przejściu na termodynamikę były martwym kodem,
-  a drugie kryterium oceny w repozytorium to proszenie się o pomyłkę.
+### Removed
+- `max_komplementarnosc` and `ma_hairpin` — dead code after the move to thermodynamics, and
+  a second scoring criterion sitting in the repository is asking for a mistake.
 
 ## 1.0.0 — 2026-12-24
 
-- Projektowanie starterów z nazwy genu, numeru accession albo wklejonej sekwencji.
-- Tm metodą nearest-neighbor (SantaLucia 1998), zgodna z Biopythonem co do 0,00001 °C
-  na 180 przypadkach.
-- Dimery i spinki liczone termodynamicznie zamiast liczenia komplementarnych zasad.
-- Wybór transkryptu MANE Select, wspólny dla wszystkich zakładek.
-- Panel wielu genów ze wspólną temperaturą przyłączania.
-- Skład mieszaniny i program termocyklera według protokołów NEB M0273 i M0491.
-- Sprawdzanie specyficzności na podanych sekwencjach i przez BLAST.
-- Wersja polska i angielska.
+- Primer design from a gene name, an accession or a pasted sequence.
+- Tm by the nearest-neighbor method (SantaLucia 1998), agreeing with Biopython to 0.00001 °C
+  on 180 cases.
+- Dimers and hairpins computed thermodynamically instead of by counting complementary bases.
+- MANE Select transcript choice, shared across every tab.
+- Multi-gene panel with a shared annealing temperature.
+- Reaction mix and cycling program from the NEB M0273 and M0491 protocols.
+- Specificity checking against supplied sequences and via BLAST.
+- Polish and English interface.
