@@ -1,4 +1,4 @@
-# Aplikacja Shiny v1.0. Uruchom z folderu projektu: Rscript -e 'shiny::runApp(".", launch.browser=TRUE)'
+# Aplikacja Shiny v1.1.0. Uruchom z folderu projektu: Rscript -e 'shiny::runApp(".", launch.browser=TRUE)'
 # Serwery często mają język bez UTF-8, wtedy polskie znaki wyświetlają się jako <U+017A>. Wymuszamy UTF-8.
 # UWAGA: nie używaj polskich liter w NAZWACH argumentów (c("Zażółć" = 1)), bo przy takim języku się psują;
 # etykiety zapisuj jako wartości: setNames(c("a", "b"), c("Zażółć", "Gęślą")).

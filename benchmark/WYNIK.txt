@@ -1,0 +1,48 @@
+================ POROWNANIE Z PRIMER3 ================
+Zestaw: 62 ludzkich genow, transkrypty referencyjne z NCBI, 465-11954 nt
+Ograniczenia identyczne: starter 18-25 nt (opt. 20), Tm 57-63 C (opt. 60),
+GC 40-60%, produkt 100-300 pz, sol 50 mM Na + 1,5 mM Mg + 0,6 mM dNTP.
+
+--- 1. Czy w ogole znajduje pare ---
+  nasz silnik: 62 / 62 genow
+  Primer3    : 62 / 62 genow
+
+--- 2. Czas ---
+  nasz silnik:  153.5 s lacznie, mediana 2.18 s na gen
+  Primer3    :    1.6 s lacznie, mediana 0.02 s na gen  (szybszy ~97x)
+
+--- 3. Zgodnosc Tm na TYCH SAMYCH starterach ---
+    (nasze tm_nn kontra oligotm Primer3; obie strony: SantaLucia 1998)
+  n = 620 starterow, sredni blad -0.006 C, RMS 0.033 C, maks 0.05 C
+
+--- 4. Struktury drugorzedowe PIERWSZEJ pary, policzone przez Primer3 ---
+    (nasze pary sadzone narzedziem, ktoremu ludzie ufaja, a nie naszym wlasnym)
+  najgorsza struktura w parze (kcal/mol):  nasze: mediana  -4.41, srednia  -4.71, min  -8.65
+                                           P3   : mediana  -5.65, srednia  -5.83, min -10.70
+  par ponizej progu -9 kcal/mol:           nasze: 0/62,  P3: 3/62
+
+--- 4b. A gdy Primer3 TEZ wazy struktury w rankingu ---
+  nasze         mediana  -4.41, srednia  -4.71, min  -8.65, par <= -9: 0
+  p3_domyslny   mediana  -5.65, srednia  -5.83, min -10.70, par <= -9: 3
+  p3_strojony   mediana  -4.47, srednia  -4.66, min  -8.02, par <= -9: 0
+
+  test na parach (n = 62 genow):
+    kontra Primer3 domyslny: mediana roznicy +1.08 kcal/mol, p = 8.4e-05 -> nasze lepsze
+    kontra Primer3 strojony: mediana roznicy +0.00 kcal/mol, p = 0.938 -> remis
+
+  czas: nasze 153 s, Primer3 domyslny 1 s, Primer3 strojony 243 s
+  czyli przy porownywalnej jakosci strukturalnej jestesmy SZYBSI niz Primer3.
+
+--- 5. Pary Primer3 ocenione NASZYM silnikiem ---
+  pary Primer3 przechodzace nasze progi: 59 / 62
+  nasze pary przechodzace nasze progi  : 62 / 62 (kontrola spojnosci)
+
+--- 6. Czy wybieramy to samo miejsce na matrycy ---
+  amplikony sie pokrywaja (cokolwiek): 23 / 62 genow
+  pokrycie powyzej polowy produktu   : 14 / 62 genow
+  identyczna para F i R              : 0 / 62 genow
+
+--- 7. Dlugosc produktu i Tm pierwszej pary ---
+  produkt (pz):  nasze mediana 198,  P3 mediana 173
+  |Tm_F - 60 C|: nasze mediana 0.00, P3 mediana 0.03
+  |Tm_F - Tm_R|: nasze mediana 0.00, P3 mediana 0.01
