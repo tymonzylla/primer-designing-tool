@@ -94,6 +94,9 @@ a.kopiuj:hover{border-color:var(--tusz);background:#f3f7f9}
 .legenda i{display:inline-block;width:12px;height:12px;border-radius:2px;margin:0 4px 0 12px;vertical-align:-2px}
 .legenda i:first-child{margin-left:0}
 .przyciski{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.pb-form{display:inline;margin:0}
+.csv-format{min-width:230px}
+.csv-format .form-group{margin:0}
 .chip{display:inline-block;border:1px solid var(--linia);border-radius:12px;padding:2px 10px;margin:3px 6px 3px 0;font-size:13px}
 .chip.ok{border-color:var(--f)}.chip.zle{border-color:var(--r);color:var(--r)}
 .werdykt{font-size:12px;padding:2px 10px;border-radius:12px;font-weight:600;margin-left:auto}
@@ -600,13 +603,19 @@ link_ncbi <- function(rid) {
          target = "_blank", rel = "noopener noreferrer")
 }
 
-blast_ui <- function(st, teraz, skad = "projekt") {
+blast_ui <- function(st, teraz, skad = "projekt", forward = NULL, reverse = NULL,
+                     taxid = "9606") {
   # panel pokazujemy tylko w tej zakładce, z której poszło zapytanie
   if (!is.null(st) && !identical(if (is.null(st$skad)) "projekt" else st$skad, skad)) return(NULL)
   naglowek <- div(class = "opis", tags$b(tlumacz("ui_blast_naglowek")))
+  # Kolejka NCBI przy pelnym BLAST potrafi trwac od kilkunastu minut do dwoch godzin, a to
+  # dla osoby przy stole najwiekszy brak. Primer-BLAST otwiera sie od razu z wpisanymi
+  # starterami, wiec jest wyjsciem dla kogos, kto nie chce czekac w naszej zakladce.
+  pb <- if (!is.null(forward) && !is.null(reverse) && nzchar(forward) && nzchar(reverse))
+    primer_blast_formularz(forward, reverse, taxid, etykieta = tlumacz("ui_primer_blast"))
   przyciski_startu <- div(class = "przyciski",
     actionButton(paste0("blast_start_", skad), tlumacz("ui_blast_start"), class = "kopiuj"),
-    actionButton(paste0("blast_wznow_", skad), tlumacz("ui_blast_wznow"), class = "kopiuj"))
+    actionButton(paste0("blast_wznow_", skad), tlumacz("ui_blast_wznow"), class = "kopiuj"), pb)
   if (is.null(st)) return(div(class = "blast", naglowek, przyciski_startu))
 
   # Przy błędzie zostawiamy zwykłe przyciski, żeby dało się poprawić dane i od razu spróbować jeszcze raz.
@@ -1041,6 +1050,17 @@ server <- function(input, output, session) {
           tags$details(tags$summary(tlumacz("ui_izoformy_genu", nrow(r$izo))), tabela_html(r$izo))
         else tagList(tags$b(tlumacz("ui_izoformy_genu", nrow(r$izo))), tabela_html(r$izo))),
       downloadButton("csv", tlumacz("ui_pobierz_csv")),
+      # Format pod polskiego Excela (średnik, przecinek dziesiętny) jest źle czytany
+      # w angielskim Excelu, w R i w Pythonie, więc to musi być wybór, a nie domyślność języka.
+      div(class = "csv-format",
+        selectInput("csv_format", NULL, width = "100%", selected = "auto",
+                    choices = setNames(c("auto", "pl", "std"),
+                                       c(tlumacz("ui_csv_auto"), tlumacz("ui_csv_pl"),
+                                         tlumacz("ui_csv_std"))))),
+      # Matryca z nieznanymi zasadami: produkt je obejmuje, więc nie wiadomo, co się powieli.
+      if (!is.null(r$w$n_w_produkcie) && any(r$w$n_w_produkcie > 0))
+        div(class = "uwaga", tlumacz("ui_n_w_produkcie",
+                                     sum(r$w$n_w_produkcie > 0), nrow(r$w))),
       tabela_porownawcza(r$w, r$zl, if (is.null(input$polimeraza)) "taq" else input$polimeraza),
       uiOutput("szczegoly"))
   })
@@ -1103,11 +1123,11 @@ server <- function(input, output, session) {
                     `data-seq` = sekwencja_produktu(r$szablon, x)),
         # Plik niesie wybrana pare, nie wszystkie - numer w nazwie przycisku mowi to wprost
         downloadButton("zamowienie", tlumacz("ui_pobierz_zamowienie", i))),
-      blast_ui(blast(), zegar_teraz(), "projekt"))
+      blast_ui(blast(), zegar_teraz(), "projekt", x$forward, x$reverse, organizm()))
   })
 
   output$csv <- downloadHandler("wyniki.csv",
-    function(plik) zapisz_csv(wynik()$w, plik))
+    function(plik) zapisz_csv(wynik()$w, plik, format = input$csv_format))
 
   output$zamowienie <- downloadHandler(
     filename = function() sprintf("startery_para%d.csv", min(sel(), nrow(wynik()$w))),
@@ -1244,10 +1264,14 @@ server <- function(input, output, session) {
 
       div(class = "mapa",
         tags$b(tlumacz("ui_program")),
+        # Trzy stany, nie dwa. Gdy "weź z pary" jest zaznaczone, a pary jeszcze nie ma,
+        # liczby pochodzą z wartości domyślnych — napis "wpisane ręcznie" był wtedy nieprawdą,
+        # bo użytkownik niczego nie wpisywał, a pola do wpisania są w tym stanie ukryte.
         div(class = "opis", if (k$z_pary)
           tlumacz("ui_prog_z_pary", k$ta, as.integer(k$produkt), k$para)
+          else if (isTRUE(input$pcr_z_pary))
+            tlumacz("ui_prog_domyslne", k$ta, as.integer(k$produkt))
           else tlumacz("ui_prog_recznie", k$ta, as.integer(k$produkt))),
-        # pole jest zaznaczone, ale pary jeszcze nie ma, a pola do ręcznego wpisania są wtedy ukryte
         if (isTRUE(input$pcr_z_pary) && !k$z_pary)
           div(class = "uwaga", tlumacz("ui_prog_brak_pary", tlumacz("ui_pcr_z_pary"))),
         tags$table(class = "tab",
@@ -1289,6 +1313,7 @@ server <- function(input, output, session) {
         rys <- najlepszy_dimer(f, r, p = p)
         rys$linie <- rysuj_dimer(f, r, rys$przesuniecie)
         para <- list(dtm = abs(af$tm - ar$tm), tm_f = af$tm, tm_r = ar$tm, rys = rys,
+                     f = f, r = r,
                      dimer_dg = dg_dimer(f, r, FALSE, p$na, p$mg, p$dntp),
                      dimer3_dg = dg_dimer(f, r, TRUE, p$na, p$mg, p$dntp),
                      produkty = if (!is.null(szablon)) produkty_pary(st[[1]]$traf, st[[2]]$traf, nchar(f), nchar(r)))
@@ -1369,7 +1394,8 @@ server <- function(input, output, session) {
       # panel BLAST w osobnej karcie, żeby nie wisiał na tle strony jak w zakładce projektowania,
       # gdzie siedzi w karcie wybranej pary
       local({
-        bl <- blast_ui(blast(), zegar_teraz(), "sprawdz")
+        bl <- blast_ui(blast(), zegar_teraz(), "sprawdz",
+                       r$para$f, r$para$r, organizm())
         if (!is.null(bl)) div(class = "karta sprawdz-karta", bl)
       }))
   })

@@ -193,3 +193,14 @@ testServer(server, {
   stopifnot(kalkulacja()$czas < t_taq, grepl("98", html(output$kalkulator)))
 })
 cat("Testy zakładki kalkulatora OK\n")
+
+# --- Ta bez sensu fizycznego nie jest pokazywana -------------------------------------------
+# Para ze zlymi starterami pokazywala Ta okolo -4 C. Ponizej TA_MIN zadna temperatura
+# przylaczania nie uratuje reakcji, wiec nie podajemy liczby wygladajacej na wskazowke.
+stopifnot(TA_MIN < TA_MAKS, TA_MIN >= 20)
+stopifnot(ta_tekst(60, 60, "taq") == "55.0", ta_tekst(40, 40, "taq") == "35.0")
+for (tm in c(34, 20, 0, -5))
+  stopifnot(ta_tekst(tm, tm, "taq") == "\u2014", ta_tekst(tm, tm, "korekta") == "\u2014")
+# granica: dokladnie TA_MIN jeszcze sie pokazuje
+stopifnot(ta_tekst(TA_MIN + 5, TA_MIN + 5, "taq") == sprintf("%.1f", TA_MIN))
+cat("Testy Ta bez sensu fizycznego OK\n")

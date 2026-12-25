@@ -290,7 +290,9 @@ CSV_KOLUMNY <- c(
   forward = "csv_forward", reverse = "csv_reverse", produkt_pz = "csv_produkt",
   tm_f = "csv_tm_f", tm_r = "csv_tm_r", gc_f = "csv_gc_f", gc_r = "csv_gc_r",
   ta = "csv_ta", start_f = "csv_start_f", koniec_r = "csv_koniec_r",
-  kara = "csv_ocena", uboczne = "csv_uboczne", gdzie = "csv_gdzie",
+  kara = "csv_ocena", dimer_dg = "csv_dimer_dg", zlacza_miedzy = "csv_zlacza",
+  n_w_produkcie = "csv_n_w_produkcie",
+  uboczne = "csv_uboczne", gdzie = "csv_gdzie",
   ogon_f = "csv_ogon_f", ogon_r = "csv_ogon_r",
   forward_pelny = "csv_forward_pelny", reverse_pelny = "csv_reverse_pelny",
   produkt_calk = "csv_produkt_calk", tm_f_pelny = "csv_tm_f_pelny",
@@ -304,9 +306,12 @@ naglowki_csv <- function(d) {
   d
 }
 
-zapisz_csv <- function(d, plik, naglowki = TRUE) {
+# format: "auto" idzie za językiem interfejsu, "pl" wymusza format pod polskiego Excela
+# (średnik, przecinek dziesiętny, BOM), "std" przecinek i kropkę - czyli to, co czyta
+# angielski Excel, R, Python i każde inne narzędzie.
+zapisz_csv <- function(d, plik, naglowki = TRUE, format = "auto") {
   if (naglowki) d <- naglowki_csv(d)
-  pl <- jezyk() == "pl"
+  pl <- switch(format, pl = TRUE, std = FALSE, jezyk() == "pl")
   tmp <- tempfile(fileext = ".csv")
   on.exit(unlink(tmp), add = TRUE)
   utils::write.table(d, tmp, sep = if (pl) ";" else ",", dec = if (pl) "," else ".",

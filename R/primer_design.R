@@ -8,7 +8,15 @@ czysc_sekwencje <- function(x) {
   s <- toupper(gsub("[^A-Za-z]", "", paste(x, collapse = "")))
   s <- chartr("U", "T", s)
   if (!nzchar(s)) stop(tlumacz("blad_pusta_sekwencja"))
-  if (grepl("[^ACGTRYSWKMBDHVN]", s)) stop(tlumacz("blad_znaki_sekwencji"))
+  if (grepl("[^ACGTRYSWKMBDHVN]", s)) {
+    zle <- sort(unique(strsplit(gsub("[ACGTRYSWKMBDHVN]", "", s), "")[[1]]))
+    # Litery, które występują tylko w białkach - wtedy wiadomo, co się stało, i można
+    # to powiedzieć wprost zamiast zostawiać "niedozwolone znaki" bez wskazówki.
+    bialkowe <- c("E", "F", "I", "L", "P", "Q", "X", "Z")
+    stop(if (all(zle %in% bialkowe))
+      tlumacz("blad_bialko", paste(zle, collapse = ", "))
+    else tlumacz("blad_znaki_sekwencji", paste(utils::head(zle, 8), collapse = ", ")))
+  }
   s
 }
 
@@ -86,12 +94,19 @@ gc_procent <- function(p) 100 * sum(strsplit(p, "")[[1]] %in% c("G", "C")) / nch
 # do 72 °C. Bez tego para o Tm 85 °C dostawała Ta 80 °C, a zakres wychodził odwrócony
 # ("80,0-63,0"), bo górną granicę ograniczaliśmy, a dolnej nie.
 TA_MAKS <- 72
+# Poniżej tej temperatury przyłączanie przestaje mieć sens: startery siadają wszędzie.
+# Para z bardzo niskim Tm dawała Ta rzędu -4 °C, czyli liczbę bez znaczenia fizycznego.
+TA_MIN <- 30
 
 ta_dolne <- function(tm_f, tm_r) round(pmin(pmin(tm_f, tm_r) - 5, TA_MAKS), 1)
 ta_gorne <- function(tm_f, tm_r) round(pmin(pmin(tm_f, tm_r) + 3, TA_MAKS), 1)
 
 ta_tekst <- function(tm_f, tm_r, polimeraza = "taq") {
   dol <- ta_dolne(tm_f, tm_r)
+  # Przy tak niskim Tm żadna Ta nie uratuje reakcji, więc nie podajemy liczby, która
+  # wyglądałaby na wskazówkę. Werdykt startera i tak mówi, co jest nie tak.
+  if (any(!is.na(dol) & dol < TA_MIN)) return(ifelse(is.na(dol) | dol >= TA_MIN,
+    sprintf("%.1f", dol), "\u2014"))
   if (identical(polimeraza, "taq")) return(sprintf("%.1f", dol))
   gora <- ta_gorne(tm_f, tm_r)
   # Przy bardzo wysokim Tm obie granice siadają na 72 °C i zakres przestaje być zakresem
@@ -124,6 +139,11 @@ domyslne <- function() list(
   # (a te zdarzają się często, bo oceny wielu par wychodzą identyczne), a nie wywracać
   # ranking do góry nogami, bo przy klonowaniu z plazmidu granice nie mają znaczenia.
   kara_bez_zlacza = 0.3,
+  # Waga struktur drugorzędowych w ocenie pary. Same progi tylko odrzucają, a wśród par,
+  # które przeszły, bywa duża różnica: dimer tuż przy progu jest realnie gorszy niż jego brak.
+  # Bez tego członu oceny wielu par wychodziły identyczne (dla GAPDH prawie wszystkie 0,1-0,2)
+  # i ranking nie różnicował. Liczby dG mamy już policzone przy odrzucaniu, więc to nic nie kosztuje.
+  waga_struktur = 1,
   # v0.5: granice eksonów = pozycje ostatniej zasady każdego eksonu (oprócz ostatniego)
   zlacza = NULL, exon_tryb = "brak",           # "brak", "miedzy" (granica między starterami), "na_zlaczu" (starter obejmuje granicę)
   zl_min5 = 7, zl_min3 = 4,                    # ile zasad startera po stronie 5' i 3' granicy (jak w Primer-BLAST)
@@ -362,11 +382,21 @@ zaprojektuj_startery <- function(wejscie, ...) {
 
   # Od najlepszej pary: sprawdź struktury drugorzędowe i pomiń prawie identyczne pary
   cache <- new.env()
-  dobry <- function(s, wlasny) {
-    if (!is.null(wlasny)) return(TRUE)
-    if (is.null(cache[[s]])) cache[[s]] <- starter_ok(s, p)
+  # Pamiętamy nie samo "przechodzi / nie przechodzi", ale też energie - wchodzą potem do oceny.
+  struktury <- function(s) {
+    if (is.null(cache[[s]])) cache[[s]] <- list(
+      spinka = dg_spinka(s, na = p$na, mg = p$mg, dntp = p$dntp),
+      self = dg_dimer(s, s, FALSE, p$na, p$mg, p$dntp),
+      self3 = dg_dimer(s, s, TRUE, p$na, p$mg, p$dntp))
     cache[[s]]
   }
+  dobry <- function(s, wlasny) {
+    if (!is.null(wlasny)) return(TRUE)
+    z <- struktury(s)
+    z$spinka > p$dg_spinka_max && z$self > p$dg_dimer_max && z$self3 > p$dg_dimer3_max
+  }
+  # Jak blisko progu odrzucenia jest najgorsza ze struktur: 0 gdy żadnej nie ma, 1 na progu.
+  blisko_progu <- function(...) max(0, ..., na.rm = TRUE)
   wybrane <- list(); fs <- rs <- integer(0)
   for (w in seq_len(nrow(pary))) {
     x <- f[pary[w, "i"], ]; y <- r[pary[w, "j"], ]
@@ -377,8 +407,15 @@ zaprojektuj_startery <- function(wejscie, ...) {
       if (anyNA(produkty_w_izoformach(x$seq, y$seq, izo))) next   # musi dać produkt w każdej izoformie
       diag$par_po_izoformach <- diag$par_po_izoformach + 1L
     }
-    if (dg_dimer(x$seq, y$seq, TRUE, p$na, p$mg, p$dntp) <= p$dg_dimer3_max ||
-        dg_dimer(x$seq, y$seq, FALSE, p$na, p$mg, p$dntp) <= p$dg_dimer_max) next
+    dg3 <- dg_dimer(x$seq, y$seq, TRUE, p$na, p$mg, p$dntp)
+    dgfr <- dg_dimer(x$seq, y$seq, FALSE, p$na, p$mg, p$dntp)
+    if (dg3 <= p$dg_dimer3_max || dgfr <= p$dg_dimer_max) next
+    sf <- struktury(x$seq); sr <- struktury(y$seq)
+    kara_str <- p$waga_struktur * blisko_progu(
+      dgfr / p$dg_dimer_max, dg3 / p$dg_dimer3_max,
+      sf$self / p$dg_dimer_max, sr$self / p$dg_dimer_max,
+      sf$self3 / p$dg_dimer3_max, sr$self3 / p$dg_dimer3_max,
+      sf$spinka / p$dg_spinka_max, sr$spinka / p$dg_spinka_max)
     fs <- c(fs, x$start); rs <- c(rs, y$koniec)
     wybrane[[length(wybrane) + 1]] <- data.frame(
       forward = x$seq, reverse = y$seq,
@@ -386,7 +423,8 @@ zaprojektuj_startery <- function(wejscie, ...) {
       gc_f = round(x$gc, 1), gc_r = round(y$gc, 1),
       start_f = x$start, koniec_r = y$koniec,
       produkt_pz = y$koniec - x$start + 1,
-      kara = round(unname(pary[w, "wynik"]), 2))
+      dimer_dg = round(min(dgfr, dg3, sf$self, sr$self, sf$spinka, sr$spinka), 2),
+      kara = round(unname(pary[w, "wynik"]) + kara_str, 2))
     if (length(wybrane) >= p$ile) break
   }
   diag$par_po_strukturach <- length(wybrane)
@@ -394,6 +432,18 @@ zaprojektuj_startery <- function(wejscie, ...) {
     if (tryb_izo && isTRUE(diag$par_po_izoformach == 0)) tlumacz("brak_izoformy")
     else tlumacz("brak_struktury")))
   w <- do.call(rbind, wybrane)
+  # Ocena zyskała człon struktur dopiero tutaj (wcześniej nie znaliśmy energii), więc
+  # porządkujemy na nowo - inaczej kolumna "Ocena" nie zgadzałaby się z kolejnością wierszy.
+  w <- w[order(w$kara), , drop = FALSE]
+  rownames(w) <- NULL
+  # Litery N to zasady nieznane. Starter ich nie zawiera (filtr długości/GC je odrzuca),
+  # ale produkt może przez taki blok przechodzić - a wtedy jego długość jest pewna, lecz
+  # sekwencja w środku nie, więc i specyficzność jest niesprawdzalna na tym odcinku.
+  if (grepl("N", szablon, fixed = TRUE)) {
+    poz_n <- which(strsplit(szablon, "")[[1]] == "N")
+    w$n_w_produkcie <- vapply(seq_len(nrow(w)),
+      function(i) sum(poz_n >= w$start_f[i] & poz_n <= w$koniec_r[i]), 0L)
+  }
   # Ile granic eksonów leży w produkcie. Zero znaczy, że para powieli także DNA genomowe.
   # Liczymy to w silniku, a nie w interfejsie, żeby panel wielu genów też mógł to pokazać.
   if (length(Z))

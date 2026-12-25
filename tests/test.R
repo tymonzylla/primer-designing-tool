@@ -70,3 +70,45 @@ stopifnot(all(wk2$uboczne > 0), all(grepl("identyczny", wk2$gdzie)))
 wk3 <- zaprojektuj_specyficzne(szab_s, c(obcy = los_s(900)), ile = 3, produkt = c(70, 400))
 stopifnot(all(wk3$uboczne == 0))
 cat("Testy specyficzności OK\n")
+
+# --- ocena pary musi rozrozniac pary ------------------------------------------------------
+# Same progi struktur tylko odrzucaja; wsrod par, ktore przeszly, bywa duza roznica.
+# Bez czlonu struktur oceny wielu par wychodzily identyczne (dla GAPDH prawie wszystkie
+# 0,07-0,22) i ranking nic nie mowil.
+set.seed(1)
+szab_o <- paste(sample(c("A", "C", "G", "T"), 1500, TRUE), collapse = "")
+bez <- zaprojektuj_startery(szab_o, ile = 8, produkt = c(100, 400), waga_struktur = 0)
+zcz <- zaprojektuj_startery(szab_o, ile = 8, produkt = c(100, 400))
+stopifnot(!is.null(zcz$dimer_dg), nrow(zcz) == 8)
+stopifnot(length(unique(zcz$kara)) >= length(unique(bez$kara)))   # wiecej roznych ocen
+stopifnot(!is.unsorted(zcz$kara))                                 # wiersze ida wedlug oceny
+# para na pierwszym miejscu nie moze miec najgorszej struktury ze wszystkich
+stopifnot(zcz$dimer_dg[1] > min(zcz$dimer_dg))
+# waga 0 przywraca dawne zachowanie, wiec da sie to wylaczyc
+stopifnot(all(zcz$dimer_dg <= 0), all(bez$dimer_dg <= 0))
+
+# --- litery N: starter ich nie zawiera, ale produkt moze je obejmowac ---------------------
+set.seed(4)
+szab_n <- paste0(paste(sample(c("A", "C", "G", "T"), 300, TRUE), collapse = ""),
+                 strrep("N", 30),
+                 paste(sample(c("A", "C", "G", "T"), 300, TRUE), collapse = ""))
+wn <- zaprojektuj_startery(szab_n, ile = 10, produkt = c(100, 600))
+stopifnot(!any(grepl("N", c(wn$forward, wn$reverse))))   # w samym starterze N byc nie moze
+stopifnot(!is.null(wn$n_w_produkcie), any(wn$n_w_produkcie > 0))
+# liczba musi sie zgadzac z rzeczywistoscia
+for (i in seq_len(nrow(wn)))
+  stopifnot(wn$n_w_produkcie[i] ==
+            nchar(gsub("[^N]", "", substr(szab_n, wn$start_f[i], wn$koniec_r[i]))))
+# bez liter N kolumny w ogole nie ma
+stopifnot(is.null(zaprojektuj_startery(szab_o, ile = 2, produkt = c(100, 400))$n_w_produkcie))
+
+# --- komunikat o zlych znakach mowi, o ktore chodzi ---------------------------------------
+# Wzorce tylko ASCII, zeby test nie zalezal od kodowania konsoli.
+bialko <- enc2utf8(tryCatch(czysc_sekwencje("MKWVTFISLLLLFSSAYSRGV"),
+                            error = function(e) conditionMessage(e)))
+stopifnot(grepl("F, I, L", bialko, fixed = TRUE))      # nazywa konkretne litery
+stopifnot(!grepl("IUPAC", bialko, fixed = TRUE))       # to komunikat o bialku, nie ogolny
+inne <- enc2utf8(tryCatch(czysc_sekwencje("ACGTJJJACGT"),
+                          error = function(e) conditionMessage(e)))
+stopifnot(grepl("J", inne, fixed = TRUE), grepl("IUPAC", inne, fixed = TRUE))
+cat("Testy oceny, liter N i komunikatow OK\n")

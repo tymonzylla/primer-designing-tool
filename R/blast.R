@@ -21,6 +21,34 @@ blast_bazy <- function() setNames(vapply(BLAST_BAZY_KLUCZE, tlumacz, ""), names(
 BLAST_ORGANIZMY_KLUCZE <- c("9606" = "org_czlowiek", "10090" = "org_mysz", "10116" = "org_szczur",
   "7955" = "org_danio", "7227" = "org_muszka", "6239" = "org_nicien", "4932" = "org_drozdze",
   "562" = "org_ecoli", "3702" = "org_rzodkiewnik")
+# Nazwy lacinskie dla Primer-BLAST: jego pole ORGANISM przyjmuje nazwe gatunku, a nie taxid.
+# Dla wlasnego taxid zostawiamy puste - lepiej, zeby uzytkownik wpisal gatunek na stronie
+# NCBI sam, niz zebysmy wyslali tam cos, czego nie umiemy sprawdzic.
+BLAST_ORGANIZMY_LAC <- c("9606" = "Homo sapiens", "10090" = "Mus musculus",
+  "10116" = "Rattus norvegicus", "7955" = "Danio rerio", "7227" = "Drosophila melanogaster",
+  "6239" = "Caenorhabditis elegans", "4932" = "Saccharomyces cerevisiae",
+  "562" = "Escherichia coli", "3702" = "Arabidopsis thaliana")
+
+PRIMER_BLAST_URL <- "https://www.ncbi.nlm.nih.gov/tools/primer-blast/primertool.cgi"
+
+# Formularz, ktory otwiera Primer-BLAST z juz wpisanymi starterami. Musi byc formularzem
+# POST, a nie linkiem: primertool.cgi oczekuje pol w tresci zadania. Wysylamy czesc
+# przylaczajaca sie do matrycy, bo tylko ona decyduje o specyficznosci - ogon 5' sie nie paruje.
+primer_blast_formularz <- function(forward, reverse, taxid = "9606", baza = "refseq_rna",
+                                   etykieta = "Primer-BLAST") {
+  pola <- list(PRIMER_LEFT_INPUT = forward, PRIMER_RIGHT_INPUT = reverse,
+               PRIMER_SPECIFICITY_DATABASE = baza, SEARCH_SPECIFIC_PRIMER = "on",
+               PRIMER_PRODUCT_MIN = "70", PRIMER_PRODUCT_MAX = "4000",
+               ORGANISM = unname(BLAST_ORGANIZMY_LAC[taxid]))
+  pola <- pola[!vapply(pola, function(x) is.null(x) || is.na(x) || !nzchar(x), TRUE)]
+  shiny::tags$form(
+    action = PRIMER_BLAST_URL, method = "post", target = "_blank", rel = "noopener noreferrer",
+    class = "pb-form",
+    lapply(names(pola), function(k)
+      shiny::tags$input(type = "hidden", name = k, value = pola[[k]])),
+    shiny::tags$button(type = "submit", class = "kopiuj", etykieta))
+}
+
 blast_organizmy <- function()
   setNames(vapply(BLAST_ORGANIZMY_KLUCZE, tlumacz, ""), names(BLAST_ORGANIZMY_KLUCZE))
 
