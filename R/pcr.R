@@ -100,30 +100,6 @@ POLIMERAZY <- list(
                  enzym_stez = 2, enzym_u_na_ul = 0.02)  # 1 U na 50 µl
 )
 
-# Temperatura przyłączania do pokazania użytkownikowi.
-#
-# Dla Taq reguła kciuka to "niższe Tm − 5 °C". Dla polimeraz korygujących NEB podaje
-# "Tm + 3 °C", ale wobec SWOJEGO kalkulatora Tm, a nie naszego — a to inny model, więc
-# przeniesienie tej reguły jako jednej liczby byłoby zgadywaniem. Podajemy wtedy zakres
-# między jedną a drugą regułą. To nie jest unik: dla polimerazy korygującej i tak robi się
-# gradient, a to jest dokładnie ten zakres, który warto przejechać.
-# Powyżej temperatury wydłużania przyłączanie traci sens, więc obie granice ograniczamy
-# do 72 °C. Bez tego para o Tm 85 °C dostawała Ta 80 °C, a zakres wychodził odwrócony
-# ("80,0-63,0"), bo górną granicę ograniczaliśmy, a dolnej nie.
-TA_MAKS <- 72
-
-ta_dolne <- function(tm_f, tm_r) round(pmin(pmin(tm_f, tm_r) - 5, TA_MAKS), 1)
-ta_gorne <- function(tm_f, tm_r) round(pmin(pmin(tm_f, tm_r) + 3, TA_MAKS), 1)
-
-ta_tekst <- function(tm_f, tm_r, polimeraza = "taq") {
-  dol <- ta_dolne(tm_f, tm_r)
-  if (identical(polimeraza, "taq")) return(sprintf("%.1f", dol))
-  gora <- ta_gorne(tm_f, tm_r)
-  # Przy bardzo wysokim Tm obie granice siadają na 72 °C i zakres przestaje być zakresem
-  ifelse(is.na(dol) | is.na(gora) | dol >= gora, sprintf("%.1f", dol),
-         sprintf("%.1f\u2013%.1f", dol, gora))
-}
-
 sekundy_mmss <- function(s) {
   s <- round(s)
   if (s < 60) return(tlumacz("jedn_s", s))

@@ -57,3 +57,38 @@ stopifnot(length(ce) == length(ENZYMY), !anyNA(ce), all(ce >= 0),
 for (e in names(ce)[ce > 0])
   stopifnot(ce[[e]] == length(pozycje_miejsca(dluga, ENZYMY[[e]])))
 cat("Testy enzymów OK\n")
+
+# --- ogony 5' moga zepsuc pare, ktora bez nich byla dobra -------------------------------
+# Wszystkie miejsca restrykcyjne to palindromy - taka jest natura enzymow typu II - wiec
+# ten sam enzym na obu starterach tworzy dimer z samej definicji. Silnik dobiera startery
+# po czesci przylaczajacej sie do matrycy, wiec sam tego nie zobaczy; ocena calych starterow
+# musi isc osobno.
+stopifnot(all(vapply(ENZYMY, function(m) revcomp(m) == m, TRUE)))   # wszystkie palindromy
+
+set.seed(3)
+szab_og <- paste(sample(c("A", "C", "G", "T"), 900, TRUE), collapse = "")
+w_og <- zaprojektuj_startery(szab_og, ile = 2, produkt = c(150, 500))
+stopifnot(is.null(dodaj_ogony(w_og)$dimer_pelny_dg))    # bez ogonow nie ma czego liczyc
+
+# ten sam enzym po obu stronach: dimer calych starterow duzo stabilniejszy niz samych czesci
+for (e in c("NotI", "BamHI", "XhoI")) {
+  og <- zbuduj_ogon(e, "AAA")
+  z <- dodaj_ogony(w_og, og, og)
+  stopifnot(!is.null(z$dimer_pelny_dg), length(z$dimer_pelny_dg) == nrow(z))
+  stopifnot(z$dimer_pelny_dg[1] < dg_dimer(z$forward[1], z$reverse[1]))
+  # wartosc musi sie zgadzac z tym, co policzyloby sie wprost
+  stopifnot(abs(z$dimer_pelny_dg[1] -
+                dg_dimer(z$forward_pelny[1], z$reverse_pelny[1])) < 1e-9)
+}
+# NotI (GCGGCCGC) to osiem par G:C - musi przekroczyc prog i dac ostrzezenie
+og_not <- zbuduj_ogon("NotI", "AAA")
+z_not <- dodaj_ogony(w_og, og_not, og_not)
+stopifnot(z_not$dimer_pelny_dg[1] <= domyslne()$dg_dimer_max)
+powody <- ogony_psuja(z_not[1, ])
+stopifnot(!is.null(powody), length(powody) >= 1, all(nzchar(powody)))
+# dwa rozne enzymy, czyli poprawna praktyka przy klonowaniu kierunkowym: bez ostrzezenia
+z_mix <- dodaj_ogony(w_og, zbuduj_ogon("BamHI", "AAA"), zbuduj_ogon("EcoRI", "AAA"))
+stopifnot(is.null(ogony_psuja(z_mix[1, ])))
+# ostrzezenie nie moze sie pojawiac tam, gdzie ogonow nie ma
+stopifnot(is.null(ogony_psuja(dodaj_ogony(w_og)[1, ])))
+cat("Testy ogonow 5' OK\n")

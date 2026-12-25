@@ -43,8 +43,34 @@ dodaj_ogony <- function(w, ogon_f = "", ogon_r = "", p = domyslne()) {
   w$produkt_calk <- w$produkt_pz + nchar(ogon_f) + nchar(ogon_r)
   w$tm_f_pelny <- round(tm_pelny(w$forward_pelny), 1)
   w$tm_r_pelny <- round(tm_pelny(w$reverse_pelny), 1)
-  w$ta <- round(pmin(w$tm_f, w$tm_r) - 5, 1)   # reguła kciuka: niższe Tm - 5 °C
+  w$ta <- ta_dolne(w$tm_f, w$tm_r)
+
+  # Ogon 5' nie przyłącza się do matrycy, więc nie wchodzi do oceny samego przyłączania —
+  # i dlatego silnik dobiera startery po ich części matrycowej. Ale w probówce ogon jest
+  # i może się sklejać. Wszystkie miejsca restrykcyjne z naszej listy to palindromy (taka
+  # jest natura enzymów typu II), więc ten sam enzym na obu starterach TWORZY dimer z samej
+  # definicji: dla NotI wychodzi -13,5 kcal/mol, czyli daleko za progiem odrzucenia.
+  # Liczymy więc strukturę całych starterów osobno i mówimy o niej użytkownikowi.
+  if (nzchar(ogon_f) || nzchar(ogon_r)) {
+    w$dimer_pelny_dg <- mapply(function(a, b) dg_dimer(a, b, FALSE, p$na, p$mg, p$dntp),
+                               w$forward_pelny, w$reverse_pelny, USE.NAMES = FALSE)
+    w$dimer3_pelny_dg <- mapply(function(a, b) dg_dimer(a, b, TRUE, p$na, p$mg, p$dntp),
+                                w$forward_pelny, w$reverse_pelny, USE.NAMES = FALSE)
+    w$spinka_pelny_dg <- pmin(
+      vapply(w$forward_pelny, dg_spinka, 0, na = p$na, mg = p$mg, dntp = p$dntp, USE.NAMES = FALSE),
+      vapply(w$reverse_pelny, dg_spinka, 0, na = p$na, mg = p$mg, dntp = p$dntp, USE.NAMES = FALSE))
+  }
   w
+}
+
+# Czy ogony psują parę, która bez nich była dobra? Zwraca NULL, gdy nie ma czego zgłaszać.
+ogony_psuja <- function(wiersz, p = domyslne()) {
+  if (is.null(wiersz$dimer_pelny_dg)) return(NULL)
+  powody <- c(
+    if (wiersz$dimer_pelny_dg <= p$dg_dimer_max) tlumacz("ogon_dimer", wiersz$dimer_pelny_dg),
+    if (wiersz$dimer3_pelny_dg <= p$dg_dimer3_max) tlumacz("ogon_dimer3", wiersz$dimer3_pelny_dg),
+    if (wiersz$spinka_pelny_dg <= p$dg_spinka_max) tlumacz("ogon_spinka", wiersz$spinka_pelny_dg))
+  if (length(powody)) powody else NULL
 }
 
 # Sekwencja produktu z ogonami, 5'->3' po nici plus

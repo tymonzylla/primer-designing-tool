@@ -1057,6 +1057,14 @@ server <- function(input, output, session) {
       if (ciecia[[e]] > 0)
         div(class = "uwaga zle", tlumacz("ui_enz_tnie", e, ciecia[[e]]))
       else div(class = "uwaga ok", tlumacz("ui_enz_nie_tnie", e)))
+    # Ogony 5' nie wchodza do oceny przylaczania (silnik dobiera startery po czesci
+    # matrycowej), ale w probowce sa. Kazde miejsce restrykcyjne jest palindromem, wiec ten
+    # sam enzym na obu starterach zawsze tworzy dimer - dla NotI az -13,5 kcal/mol.
+    psuja <- ogony_psuja(x, p_bazowe())
+    ostrz_ogony <- if (!is.null(psuja)) div(class = "uwaga zle",
+      tags$b(tlumacz("ui_ogony_psuja")),
+      tags$ul(lapply(psuja, tags$li)),
+      tlumacz("ui_ogony_rada"))
     rozmiar <- if (x$produkt_calk != x$produkt_pz)
       tlumacz("ui_produkt_z_ogonami", x$produkt_pz, x$produkt_calk) else tlumacz("ui_produkt_pz", x$produkt_pz)
     div(class = "karta szczegoly",
@@ -1075,7 +1083,7 @@ server <- function(input, output, session) {
                                                 ta_dolne(x$tm_f, x$tm_r), ta_gorne(x$tm_f, x$tm_r))),
                     div(class = "uwaga", tlumacz("ui_ta_korekta")))
           else div(class = "opis", tlumacz("ui_ta_opis", x$ta)),
-          ostrz,
+          ostrz, ostrz_ogony,
           opis_zlacz(x, r$zl), opis_izo(x, pelny = TRUE),
           div(class = "uwaga",
               tags$b(tlumacz("ui_tna_raz")), paste(c(names(ciecia)[ciecia == 1], if (!any(ciecia == 1)) tlumacz("ui_zaden")), collapse = ", ")),

@@ -93,7 +93,8 @@ które nie sprawdza nic:
 - Eksony i izoformy wymagają adnotacji z NCBI, czyli nazwy genu albo numeru accession. Dla wklejonej sekwencji granice eksonów można wpisać ręcznie.
 - Geny jednoeksonowe (np. `SOX2`, `JUN`) nie mają granicy eksonów, więc **nie da się** zaprojektować dla nich pary omijającej DNA genomowe. To ograniczenie biologii, nie narzędzia; aplikacja mówi to wprost i podpowiada DNazę oraz kontrolę bez odwrotnej transkryptazy.
 - Starter jest uznany za obecny w izoformie, gdy pasuje do niej dokładnie, bez niedopasowań.
-- Dimery i spinki liczone termodynamicznie, ale bez tablic niedopasowań i bez wybrzuszeń (patrz wyżej), i tylko dla części startera przyłączającej się do matrycy, bez ogona 5′.
+- Dimery i spinki liczone termodynamicznie, ale bez tablic niedopasowań i bez wybrzuszeń (patrz wyżej).
+  Silnik **dobiera** startery po ich części przyłączającej się do matrycy, bo tylko ona decyduje o przyłączeniu. Gdy dodasz ogony 5′, aplikacja liczy strukturę **całych** starterów osobno i ostrzega, jeśli to ogony psują parę. Ma to znaczenie przy klonowaniu: każde miejsce restrykcyjne jest palindromem, więc ten sam enzym na obu starterach zawsze tworzy dimer — dla NotI (GCGGCCGC) wychodzi −13,5 kcal/mol.
 - Struktury inne niż Watsona-Cricka (G-kwadrupleksy, trójniciowe) nie są modelowane w ogóle.
 - Kalkulator PCR podaje wartości domyślne z dwóch protokołów NEB i przelicza je na wybraną objętość. Jeśli masz zestaw innego producenta, sprawdź jego instrukcję i popraw pola — wszystkie są do edycji.
 - BLAST wymaga podania adresu e-mail: NCBI tego żąda przy korzystaniu z BLAST URL API i blokuje adresy IP, które wysyłają zapytania bez kontaktu.
